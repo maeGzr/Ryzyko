@@ -1,6 +1,7 @@
 <p align="center">
-  <img src="assets/logo.png" alt="Logo Ryzyko" width="180">
+  <img src="assets/logo.png" alt="Logo Ryzyko" width="220">
 </p>
+<p align="center"><sub>Logo généré avec Gemini (Google).</sub></p>
 
 # Ryzyko
 
