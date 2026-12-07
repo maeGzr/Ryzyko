@@ -110,7 +110,7 @@ curl -X POST http://localhost:3000/api/risques \
 | Membre | Rôle | Branche | Fichiers |
 |---|---|---|---|
 | A – Andrea (@AL68poulain) | Back & Data | `back` | `backend/` |
-| B – @Robinson69430 | Front | `front` | `frontend/` |
+| B – Robinson (@Robinson69430) | Front | `front` | `frontend/` |
 | C – Maé | Doc, Qualité & DevOps | `doc` | `README.md`, `assets/`, `.gitignore` |
 
 Règles suivies :
@@ -121,13 +121,32 @@ Règles suivies :
 - Messages de commit clairs, en français.
 - Le fichier `.env` n'est jamais publié, seul `.env.example` l'est.
 
-_Liens vers les PR et Issues principales : à compléter._
+### Pull Requests principales
+
+| PR | Branche | Auteur | Contenu |
+|---|---|---|---|
+| [#1](https://github.com/maeGzr/Ryzyko/pull/1) | `doc` | Maé | Premier jet du README et logo |
+| [#12](https://github.com/maeGzr/Ryzyko/pull/12) | `doc` | Maé | Membres de l'équipe et retour sur Claude |
+| [#15](https://github.com/maeGzr/Ryzyko/pull/15) | `back` | Andrea | Base SQLite et API CRUD |
+| [#16](https://github.com/maeGzr/Ryzyko/pull/16) | `back` | Maé | Déplacement du back dans `backend/` (relecture : Andrea) |
+| [#17](https://github.com/maeGzr/Ryzyko/pull/17) | `doc` | Maé | Logo final |
+| [#18](https://github.com/maeGzr/Ryzyko/pull/18) | `front` | Robinson | Interface : liste, matrice, formulaire |
+
+### Issues
+
+Les tâches ont été découpées en [10 Issues](https://github.com/maeGzr/Ryzyko/issues?q=is%3Aissue) (#2 à #11), avec un label par branche (`back`, `front`, `doc`) et un membre assigné à chacune. Chaque Issue est fermée par la PR qui la termine (`Closes #N`).
+
+| Issues | Membre | Sujet |
+|---|---|---|
+| #2 à #5 | Andrea | Base SQLite, API CRUD, validation, `package.json` et `.env.example` |
+| #6, #7 | Robinson | Liste avec badge de criticité, formulaire créer / modifier / supprimer |
+| #8 à #11 | Maé | Logo, README, test final, captures |
 
 ## 5. Retour sur l'utilisation de Claude
 
 ### Membre C – Maé (Doc, Qualité & DevOps)
 
-**Usage** : j'ai donné à Claude le fichier de contexte du projet (stack, arborescence, contrat d'API, rôles), puis je lui ai dit que j'étais le membre C pour qu'il ne travaille que sur mes fichiers. Il m'a proposé un plan pour ma partie et je lui ai demandé de me montrer chaque livrable avant de le pousser. Il a rédigé le premier jet de ce README, dessiné le logo, créé les 10 Issues (#2 à #11) avec leurs labels et assignations, et préparé une check-list de relecture des PR. Je l'ai aussi utilisé pour comprendre certaines consignes.
+**Usage** : j'ai donné à Claude le fichier de contexte du projet (stack, arborescence, contrat d'API, rôles), puis je lui ai dit que j'étais le membre C pour qu'il ne travaille que sur mes fichiers. Il m'a proposé un plan pour ma partie et je lui ai demandé de me montrer chaque livrable avant de le pousser. Il a rédigé le premier jet de ce README, dessiné le logo, créé les 10 Issues (#2 à #11) avec leurs labels et assignations, et préparé une check-list de relecture des PR. Je l'ai aussi utilisé pour comprendre certaines consignes et pour vérifier le back fusionné (il a lancé l'API et testé chaque route avec `curl`). Le logo final, lui, a été généré avec Gemini.
 
 **Deux prompts utiles** :
 
@@ -136,24 +155,26 @@ _Liens vers les PR et Issues principales : à compléter._
 
 **Erreur de Claude corrigée** : pour préparer les premiers commits, Claude a configuré Git avec une adresse e-mail inventée (`noreply@users.noreply.github.com`), qui ne correspond à aucun compte. Les commits n'auraient pas été rattachés à mon profil GitHub, ce qui fausse le « qui a fait quoi ». Avant de pousser, on a refait les commits avec mon adresse GitHub noreply (`maeGzr@users.noreply.github.com`). Leçon : toujours vérifier l'auteur des commits avec `git log --format='%an <%ae>'`.
 
-### Membre A – Andrea (Back & Data)
+> ⚠️ **Sections A et B : brouillons à valider.** Les textes ci-dessous ont été proposés par Maé à partir du code réellement livré. Andrea et Robinson doivent les corriger avec leurs vrais prompts et leurs vraies corrections avant le rendu, puis retirer cet avertissement.
 
-**Usage** : _à compléter par Andrea._
+### Membre A – Andrea (Back & Data) – _à valider par Andrea_
 
-**Deux prompts utiles** :
+**Usage** : Claude a servi à écrire `db.js` et `server.js` à partir du modèle de données et du contrat d'API du cahier des charges, puis à expliquer chaque partie (requêtes préparées de `better-sqlite3`, contraintes `CHECK`, codes HTTP).
 
-1. _à compléter_
-2. _à compléter_
+**Deux prompts utiles** (proposition) :
 
-**Erreur de Claude corrigée** : _à compléter._
+1. « Écris db.js avec better-sqlite3 : fichier ryzyko.db, table risques créée avec CREATE TABLE IF NOT EXISTS, et des contraintes pour la catégorie, le statut et les notes de 1 à 5. »
+2. « Faut-il stocker la criticité dans la table ? » : la réponse a conduit à la calculer à chaque lecture (`probabilite * impact AS criticite`) pour qu'elle ne puisse jamais être fausse.
 
-### Membre B – Robinson (Front)
+**Erreur de Claude corrigée** (proposition) : les fichiers du back ont d'abord été placés à la racine du dépôt, avec un `env.example` sans point, alors que l'arborescence impose `backend/.env.example`. Le `cd backend` du README ne marchait donc pas, et `server.js` cherchait le front en dehors du dépôt. Ça a été corrigé dans la PR #16 avec `git mv`.
 
-**Usage** : _à compléter par Robinson._
+### Membre B – Robinson (Front) – _à valider par Robinson_
 
-**Deux prompts utiles** :
+**Usage** : Claude a servi à construire l'interface en JavaScript vanilla (liste, filtres, matrice probabilité × impact, formulaire en fenêtre) et à brancher chaque bouton sur l'API avec `fetch`.
 
-1. _à compléter_
-2. _à compléter_
+**Deux prompts utiles** (proposition) :
 
-**Erreur de Claude corrigée** : _à compléter._
+1. « Fais un tableau des risques avec un badge de criticité : vert de 1 à 6, orange de 7 à 14, rouge de 15 à 25, et un aperçu du calcul pendant la saisie. »
+2. « Affiche les messages d'erreur 400 de l'API dans le formulaire au lieu d'un simple alert. »
+
+**Erreur de Claude corrigée** (proposition) : Claude appelait l'API avec une adresse complète (`http://localhost:3000/api/risques`), ce qui casse dès qu'on change de port ou de machine. On l'a remplacée par l'URL relative `/api/risques`, puisque le front et l'API sont servis par le même serveur.
