@@ -159,22 +159,25 @@ Les tâches ont été découpées en [10 Issues](https://github.com/maeGzr/Ryzyk
 
 ### Membre A – Andrea (Back & Data) – _à valider par Andrea_
 
-**Usage** : Claude a servi à écrire `db.js` et `server.js` à partir du modèle de données et du contrat d'API du cahier des charges, puis à expliquer chaque partie (requêtes préparées de `better-sqlite3`, contraintes `CHECK`, codes HTTP).
+**Usage** : j'ai donné à Claude le modèle de données et le contrat d'API du cahier des charges, en précisant que j'étais le membre A. Il a écrit `db.js` et `server.js` étape par étape, et je lui ai demandé d'expliquer chaque partie avant de l'intégrer : les requêtes préparées de `better-sqlite3` (qui protègent des injections SQL), les contraintes `CHECK` de la table et le choix des codes HTTP (200, 201, 204, 400, 404). J'ai testé chaque route avec `curl` avant d'ouvrir la PR.
 
-**Deux prompts utiles** (proposition) :
+**Deux prompts utiles** :
 
-1. « Écris db.js avec better-sqlite3 : fichier ryzyko.db, table risques créée avec CREATE TABLE IF NOT EXISTS, et des contraintes pour la catégorie, le statut et les notes de 1 à 5. »
-2. « Faut-il stocker la criticité dans la table ? » : la réponse a conduit à la calculer à chaque lecture (`probabilite * impact AS criticite`) pour qu'elle ne puisse jamais être fausse.
+1. « Écris db.js avec better-sqlite3 : fichier ryzyko.db (pas :memory:), table risques créée avec CREATE TABLE IF NOT EXISTS, et des contraintes pour la catégorie, le statut et les notes de 1 à 5. » : la table est recréée automatiquement au premier lancement, ce qui est indispensable puisque `*.db` est ignoré par Git.
+2. « Faut-il stocker la criticité dans la table ? » : Claude a conseillé de la calculer à chaque lecture (`probabilite * impact AS criticite`). Ainsi elle ne peut jamais être fausse après une modification de la probabilité ou de l'impact.
 
-**Erreur de Claude corrigée** (proposition) : les fichiers du back ont d'abord été placés à la racine du dépôt, avec un `env.example` sans point, alors que l'arborescence impose `backend/.env.example`. Le `cd backend` du README ne marchait donc pas, et `server.js` cherchait le front en dehors du dépôt. Ça a été corrigé dans la PR #16 avec `git mv`.
+**Erreur de Claude corrigée** : les fichiers du back ont d'abord été placés à la racine du dépôt, avec un fichier `env.example` sans point, alors que l'arborescence impose `backend/.env.example`. Le `cd backend` du README ne fonctionnait donc pas et `server.js` cherchait le front au mauvais endroit. On a tout déplacé avec `git mv` dans la PR #16. Leçon : comparer l'arborescence produite avec celle du cahier des charges avant chaque PR.
 
 ### Membre B – Robinson (Front) – _à valider par Robinson_
 
-**Usage** : Claude a servi à construire l'interface en JavaScript vanilla (liste, filtres, matrice probabilité × impact, formulaire en fenêtre) et à brancher chaque bouton sur l'API avec `fetch`.
+**Usage** : Claude a servi à construire l'interface en HTML, CSS et JavaScript vanilla, sans framework : tableau des risques, badges de criticité, formulaire dans une fenêtre `<dialog>`, matrice probabilité × impact, et appels à l'API avec `fetch`. Dans un second temps, je lui ai demandé d'améliorer l'ergonomie : indicateurs cliquables, liste « À traiter en priorité », tri en cliquant sur les colonnes, notes de 1 à 5 sous forme de boutons, export CSV et affichage en cartes sur téléphone. Tout le texte venant de la base est inséré avec `textContent`, jamais `innerHTML`, pour éviter les injections de script.
 
-**Deux prompts utiles** (proposition) :
+**Deux prompts utiles** :
 
-1. « Fais un tableau des risques avec un badge de criticité : vert de 1 à 6, orange de 7 à 14, rouge de 15 à 25, et un aperçu du calcul pendant la saisie. »
-2. « Affiche les messages d'erreur 400 de l'API dans le formulaire au lieu d'un simple alert. »
+1. « Fais un tableau des risques avec un badge de criticité : vert de 1 à 6, orange de 7 à 14, rouge de 15 à 25, et montre le calcul probabilité × impact en direct pendant la saisie. » : ce prompt a donné le badge réutilisé partout (tableau, priorités, formulaire) et la mini-matrice qui s'allume dans le formulaire.
+2. « Vérifie mon front avec le vrai backend : crée, modifie et supprime un risque, et provoque une erreur 400. » : en testant contre le serveur Express réel plutôt qu'avec des données inventées, Claude a trouvé les deux problèmes ci-dessous.
 
-**Erreur de Claude corrigée** (proposition) : Claude appelait l'API avec une adresse complète (`http://localhost:3000/api/risques`), ce qui casse dès qu'on change de port ou de machine. On l'a remplacée par l'URL relative `/api/risques`, puisque le front et l'API sont servis par le même serveur.
+**Erreurs de Claude corrigées** :
+
+- Le front a d'abord été déposé à la racine du dépôt (`index.html`, `style.css`, `app.js`) alors qu'Express sert seulement le dossier `frontend/`. Résultat : `http://localhost:3000` affichait « Cannot GET / ». Les trois fichiers ont été déplacés dans `frontend/` avec `git mv`.
+- Pour afficher les erreurs de l'API, Claude lisait les clés `error` ou `message` de la réponse, alors que notre backend renvoie `{ "erreur": "…" }`. Le message précis (« Le titre est obligatoire. ») était donc remplacé par un message générique. On a ajouté la clé `erreur`. Leçon : relire le code du back au lieu de supposer le format des réponses.
