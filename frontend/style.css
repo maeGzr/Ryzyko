@@ -1,20 +1,20 @@
 /* ============================================================================
    Ryzyko – style.css (membre B : Front)
    Mise en forme de l'application, sans framework ni dépendance.
+   Un seul thème sombre, construit à partir des variables de la section 1.
 
    Sommaire
      1. Variables et réglages de base
-     2. En-tête
-     3. Synthèse (cartes de statistiques)
-     4. Carte « Liste des risques » et barre d'outils
-     5. Tableau des risques
-     6. Badges (criticité et statut)
-     7. Boutons
-     8. Fenêtre de création / modification (formulaire)
-     9. Messages et bandeau de notification
-    10. Petits écrans
-    11. Matrice des risques, lignes colorées, confirmation de suppression
-    12. Thème futuriste (fond, verre, lueurs)
+     2. Boutons et icônes
+     3. En-tête
+     4. Indicateurs (cartes du haut)
+     5. Panneaux, matrice, priorités et répartition
+     6. Barre d'outils et tableau des risques
+     7. Badges (criticité, statut, catégorie)
+     8. Fenêtres (formulaire et confirmation)
+     9. Notifications et chargement
+    10. Petits écrans (le tableau devient une liste de cartes)
+    11. Impression et animations réduites
    ============================================================================ */
 
 
@@ -23,43 +23,46 @@
 :root {
   color-scheme: dark;
 
-  /* Surfaces : encre profonde et panneaux de verre fumé */
-  --bleu-nuit: #0a0f1c;
-  --bleu-nuit-clair: #16213a;
-  --arriere-plan: #0a0f1c;
-  --carte: rgba(16, 25, 46, 0.72);
-  --bordure: rgba(130, 165, 255, 0.14);
-  --bordure-forte: rgba(130, 165, 255, 0.3);
-  --gris-fond: rgba(255, 255, 255, 0.06);
-  --encre: #e8eefb;                   /* texte principal */
-  --texte: #c4cee4;
-  --texte-secondaire: #8d9bb8;
-  --anneau: rgba(110, 168, 255, 0.5); /* halo du focus clavier */
+  /* Surfaces */
+  --fond: #0a0f1c;
+  --panneau: rgba(17, 26, 48, 0.78);
+  --panneau-plein: #111a30;
+  --survol: rgba(255, 255, 255, 0.04);
+  --bordure: rgba(130, 165, 255, 0.13);
+  --bordure-forte: rgba(130, 165, 255, 0.28);
 
-  /* Accent unique : bleu électrique, repris du bleu nuit du logo */
+  /* Texte */
+  --encre: #e8eefb;
+  --texte: #c4cee4;
+  --texte-doux: #8796b5;
+
+  /* Accent */
   --accent: #6ea8ff;
   --accent-fort: #a3c6ff;
-  --police-titre: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  --accent-fond: rgba(110, 168, 255, 0.14);
+  --anneau: rgba(110, 168, 255, 0.55);
 
-  /* Criticité : vert de 1 à 6, orange de 7 à 14, rouge de 15 à 25 */
+  /* Criticité : vert 1 à 6, orange 7 à 14, rouge 15 à 25 */
   --vert: #3ddc84;
-  --vert-fond: rgba(61, 220, 132, 0.12);
-  --vert-texte: #6ee7a0;
+  --vert-fond: rgba(61, 220, 132, 0.13);
+  --vert-texte: #74e9a6;
   --orange: #ffb020;
-  --orange-fond: rgba(255, 176, 32, 0.12);
+  --orange-fond: rgba(255, 176, 32, 0.13);
   --orange-texte: #ffc861;
   --rouge: #ff5c57;
-  --rouge-fond: rgba(255, 92, 87, 0.13);
-  --rouge-texte: #ff8a85;
+  --rouge-fond: rgba(255, 92, 87, 0.14);
+  --rouge-texte: #ff8f8a;
 
-  /* Statuts « En traitement » et « Accepté » */
-  --bleu-fond: rgba(110, 168, 255, 0.14);
-  --bleu-texte: #a3c6ff;
-  --violet-fond: rgba(167, 139, 255, 0.15);
-  --violet-texte: #c8b8ff;
+  /* Statuts */
+  --identifie: #8796b5;
+  --en-traitement: #6ea8ff;
+  --maitrise: #3ddc84;
+  --accepte: #b49cff;
 
-  --rayon: 10px;
-  --ombre: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 14px 36px rgba(0, 0, 0, 0.35);
+  --police-titre: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  --rayon: 14px;
+  --rayon-petit: 9px;
+  --ombre: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 16px 40px rgba(0, 0, 0, 0.35);
 }
 
 *,
@@ -68,48 +71,79 @@
   box-sizing: border-box;
 }
 
-/* L'attribut hidden ne masque un élément que si aucune règle n'impose « display ».
-   Cette ligne garantit que hidden fonctionne partout, même sur un élément flex. */
+/* hidden doit toujours masquer, même un élément en display: flex */
 [hidden] {
   display: none !important;
 }
 
 body {
   margin: 0;
+  min-height: 100vh;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.5;
   color: var(--encre);
-  background: var(--arriere-plan);
+  background-color: var(--fond);
+  /* Halo bleu en haut et quadrillage très fin, fixes au défilement */
+  background-image:
+    radial-gradient(1000px 480px at 10% -10%, rgba(110, 168, 255, 0.18), transparent 70%),
+    radial-gradient(700px 400px at 100% 0%, rgba(255, 92, 87, 0.07), transparent 70%),
+    linear-gradient(rgba(130, 165, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(130, 165, 255, 0.04) 1px, transparent 1px);
+  background-size: auto, auto, 44px 44px, 44px 44px;
+  background-attachment: fixed;
+}
+
+::selection {
+  background: rgba(110, 168, 255, 0.35);
 }
 
 h1,
 h2,
+h3,
 p,
+ol,
+ul,
 fieldset {
   margin: 0;
 }
 
-.conteneur {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 0 24px;
+ol,
+ul {
+  padding: 0;
+  list-style: none;
 }
 
-/* Texte lu par les lecteurs d'écran mais non affiché (titre de la colonne Actions) */
+h1,
+h2,
+h3 {
+  font-family: var(--police-titre);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+code {
+  font-size: 0.9em;
+  color: var(--accent-fort);
+}
+
+.conteneur {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 0 28px;
+}
+
+/* Texte lu par les lecteurs d'écran mais non affiché */
 .visuellement-masque {
   position: absolute;
   width: 1px;
   height: 1px;
-  margin: -1px;
-  padding: 0;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-  border: 0;
 }
 
-/* Champs de saisie et listes déroulantes (barre d'outils et formulaire) */
+/* Champs de saisie et listes déroulantes */
 input[type="text"],
 input[type="search"],
 select,
@@ -118,21 +152,43 @@ textarea {
   padding: 9px 12px;
   font: inherit;
   color: var(--encre);
-  background-color: #fff;
+  background-color: rgba(6, 10, 20, 0.55);
   border: 1px solid var(--bordure-forte);
-  border-radius: 8px;
+  border-radius: var(--rayon-petit);
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-input[type="search"] {
-  appearance: none;
+select {
+  cursor: pointer;
+}
+
+select option {
+  color: var(--encre);
+  background: var(--panneau-plein);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #5f6d8c;
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: rgba(130, 165, 255, 0.45);
 }
 
 input:focus,
 select:focus,
 textarea:focus {
-  border-color: var(--bleu-nuit);
-  outline: 3px solid var(--anneau);
-  outline-offset: 1px;
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--anneau);
+}
+
+/* Champ refusé par la validation */
+[aria-invalid="true"] {
+  border-color: var(--rouge) !important;
 }
 
 textarea {
@@ -140,709 +196,411 @@ textarea {
 }
 
 
-/* 2. En-tête --------------------------------------------------------------- */
+/* 2. Boutons et icônes ------------------------------------------------------ */
 
-.entete {
-  padding: 20px 0;
-  color: #fff;
-  background: var(--bleu-nuit);
-}
-
-.entete__contenu {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.entete__logo {
+.icone {
   flex: none;
-  display: block;
-  width: 56px;
-  height: 56px;
-  border-radius: 14px;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-
-/* Logo de secours : lettre « R » sur fond blanc, si le fichier du logo est inaccessible */
-.entete__logo--secours {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 30px;
-  font-weight: 800;
-  color: var(--bleu-nuit);
-  background: #fff;
-}
-
-.entete__titre {
-  font-size: 1.75rem;
-  line-height: 1.2;
-}
-
-.entete__soustitre {
-  margin-top: 4px;
-  font-size: 0.95rem;
-  color: #b9c4d8;
-}
-
-
-/* 3. Synthèse (cartes de statistiques) ------------------------------------- */
-
-.statistiques {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  margin: 24px 0;
-}
-
-.stat {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 20px;
-  background: var(--carte);
-  border: 1px solid var(--bordure);
-  border-left: 4px solid var(--bordure-forte);
-  border-radius: var(--rayon);
-  box-shadow: var(--ombre);
-}
-
-.stat__valeur {
-  font-size: 2rem;
-  font-weight: 700;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-.stat__libelle {
-  font-weight: 600;
-  color: var(--texte);
-}
-
-.stat__libelle small {
-  display: block;
-  font-size: 0.8rem;
-  font-weight: 400;
-  color: var(--texte-secondaire);
-}
-
-.stat--total {
-  border-left-color: var(--bleu-nuit);
-}
-
-.stat--faible {
-  border-left-color: var(--vert);
-}
-
-.stat--moyen {
-  border-left-color: var(--orange);
-}
-
-.stat--eleve {
-  border-left-color: var(--rouge);
-}
-
-.stat--total .stat__valeur {
-  color: var(--bleu-nuit);
-}
-
-.stat--faible .stat__valeur {
-  color: var(--vert-texte);
-}
-
-.stat--moyen .stat__valeur {
-  color: var(--orange-texte);
-}
-
-.stat--eleve .stat__valeur {
-  color: var(--rouge-texte);
-}
-
-
-/* 4. Carte « Liste des risques » et barre d'outils ------------------------- */
-
-.carte {
-  background: var(--carte);
-  border: 1px solid var(--bordure);
-  border-radius: var(--rayon);
-  box-shadow: var(--ombre);
-}
-
-.carte__entete {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px 16px;
-  padding: 20px 24px 0;
-}
-
-.carte__titre {
-  font-size: 1.25rem;
-  line-height: 1.3;
-}
-
-.carte__info {
-  font-size: 0.9rem;
-  color: var(--texte-secondaire);
-}
-
-.outils {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 16px 24px;
-}
-
-.outils #recherche {
-  flex: 1 1 220px;
-}
-
-.outils select {
-  flex: 0 1 auto;
-  width: auto;
-  min-width: 160px;
-}
-
-/* Le bouton « Nouveau risque » reste collé à droite */
-.outils #bouton-nouveau {
-  margin-left: auto;
-}
-
-
-/* 5. Tableau des risques --------------------------------------------------- */
-
-/* Sur écran étroit, le tableau défile horizontalement dans son conteneur */
-.tableau-conteneur {
-  overflow-x: auto;
-  border-top: 1px solid var(--bordure);
-}
-
-.tableau {
-  width: 100%;
-  min-width: 980px;
-  border-collapse: collapse;
-  font-size: 0.95rem;
-}
-
-.tableau th,
-.tableau td {
-  padding: 12px 16px;
-  text-align: left;
-  vertical-align: middle;
-  border-bottom: 1px solid var(--bordure);
-}
-
-.tableau thead th {
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: var(--texte-secondaire);
-  background: #f8fafc;
-}
-
-.tableau tbody tr:hover {
-  background: #f8fafc;
-}
-
-.tableau tbody tr:last-child td {
-  border-bottom: 0;
-}
-
-/* Colonne « Risque » : titre, puis description en petit */
-.risque {
-  max-width: 360px;
-}
-
-.risque__titre {
-  display: block;
-}
-
-.risque__description {
-  display: block;
-  font-size: 0.85rem;
-  color: var(--texte-secondaire);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Les textes longs sont coupés avec « … » ; le texte complet reste dans l'infobulle */
-.cellule-secondaire {
-  max-width: 180px;
-  color: var(--texte);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.cellule-evaluation {
-  white-space: nowrap;
-  color: var(--texte-secondaire);
-  font-variant-numeric: tabular-nums;
-}
-
-.cellule-actions {
-  white-space: nowrap;
-  text-align: right;
-}
-
-.cellule-actions .bouton + .bouton {
-  margin-left: 6px;
-}
-
-/* Ligne unique affichée pendant le chargement, en cas d'erreur ou de liste vide */
-.ligne-message {
-  padding: 48px 24px;
-  text-align: center;
-  color: var(--texte-secondaire);
-}
-
-.ligne-message--erreur {
-  font-weight: 600;
-  color: var(--rouge-texte);
-}
-
-
-/* 6. Badges (criticité et statut) ------------------------------------------ */
-
-/* pastille : petit rond coloré à gauche du texte */
-.badge {
-  --pastille: var(--texte-secondaire);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 12px 4px 10px;
-  border-radius: 999px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  line-height: 1.3;
-  white-space: nowrap;
-}
-
-.badge::before {
-  content: "";
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--pastille);
-}
-
-.badge__valeur {
-  font-size: 1rem;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Criticité : vert de 1 à 6, orange de 7 à 14, rouge de 15 à 25 */
-.badge--faible {
-  --pastille: var(--vert);
-  color: var(--vert-texte);
-  background: var(--vert-fond);
-}
-
-.badge--moyen {
-  --pastille: var(--orange);
-  color: var(--orange-texte);
-  background: var(--orange-fond);
-}
-
-.badge--eleve {
-  --pastille: var(--rouge);
-  color: var(--rouge-texte);
-  background: var(--rouge-fond);
-}
-
-/* Badge neutre, tant que la criticité n'est pas calculable */
-.badge--neutre {
-  color: var(--texte-secondaire);
-  background: var(--gris-fond);
-}
-
-/* Statut du traitement : pastille sans rond coloré */
-.statut {
-  display: inline-block;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 0.82rem;
-  font-weight: 500;
-  white-space: nowrap;
-  color: var(--statut-texte, var(--texte-secondaire));
-  background: var(--statut-fond, var(--gris-fond));
-}
-
-.statut--identifie {
-  --statut-texte: var(--texte-secondaire);
-  --statut-fond: var(--gris-fond);
-}
-
-.statut--en-traitement {
-  --statut-texte: var(--bleu-texte);
-  --statut-fond: var(--bleu-fond);
-}
-
-.statut--maitrise {
-  --statut-texte: var(--vert-texte);
-  --statut-fond: var(--vert-fond);
-}
-
-.statut--accepte {
-  --statut-texte: var(--violet-texte);
-  --statut-fond: var(--violet-fond);
-}
-
-
-/* 7. Boutons ---------------------------------------------------------------- */
 
 .bouton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   padding: 9px 16px;
   font: inherit;
   font-weight: 600;
-  line-height: 1.2;
-  text-decoration: none;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: var(--encre);
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--rayon-petit);
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition: background-color 0.15s, border-color 0.15s, transform 0.1s, box-shadow 0.15s;
 }
 
-.bouton:focus-visible {
+.bouton:active {
+  transform: translateY(1px);
+}
+
+.bouton:focus-visible,
+.bouton-icone:focus-visible,
+.indicateur:focus-visible,
+.priorite:focus-visible,
+.repartition__ligne:focus-visible,
+.risque__titre:focus-visible,
+.tableau th[data-tri]:focus-visible {
   outline: 3px solid var(--anneau);
   outline-offset: 2px;
 }
 
 .bouton:disabled {
-  opacity: 0.6;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 
 .bouton--primaire {
-  color: #fff;
-  background-color: var(--bleu-nuit);
+  color: #06101f;
+  background: linear-gradient(180deg, #8dbbff, var(--accent));
+  box-shadow: 0 6px 20px rgba(110, 168, 255, 0.3);
 }
 
 .bouton--primaire:hover {
-  background-color: var(--bleu-nuit-clair);
+  background: linear-gradient(180deg, #a8cbff, #82b4ff);
+  box-shadow: 0 8px 26px rgba(110, 168, 255, 0.42);
 }
 
 .bouton--secondaire {
-  color: var(--encre);
-  background-color: #fff;
+  background: rgba(255, 255, 255, 0.04);
   border-color: var(--bordure-forte);
 }
 
 .bouton--secondaire:hover {
-  background-color: var(--gris-fond);
-  border-color: #9aa7b8;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(130, 165, 255, 0.5);
 }
 
-.bouton--danger {
-  color: var(--rouge-texte);
-  background-color: #fff;
+.bouton--fantome {
+  color: var(--accent-fort);
+  background: transparent;
 }
 
-.bouton--danger:hover {
-  background-color: var(--rouge-fond);
+.bouton--fantome:hover {
+  background: var(--accent-fond);
+}
+
+.bouton--destructif {
+  color: #fff;
+  background: #e5443f;
+}
+
+.bouton--destructif:hover {
+  background: #ff5c57;
 }
 
 .bouton--petit {
-  padding: 5px 10px;
+  padding: 6px 12px;
   font-size: 0.85rem;
-  font-weight: 500;
 }
 
+.bouton--petit .icone {
+  width: 16px;
+  height: 16px;
+}
 
-/* 8. Fenêtre de création / modification (formulaire) ------------------------ */
-
-/* Élément <dialog> : fenêtre modale centrée au-dessus d'un fond assombri */
-.fenetre {
-  width: min(640px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
+/* Bouton carré qui ne contient qu'une icône (modifier, supprimer, fermer) */
+.bouton-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
   padding: 0;
+  color: var(--texte-doux);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--rayon-petit);
+  cursor: pointer;
+  transition: color 0.15s, background-color 0.15s, border-color 0.15s;
+}
+
+.bouton-icone:hover {
   color: var(--encre);
-  background: var(--carte);
-  border: 0;
-  border-radius: var(--rayon);
-  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.35);
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--bordure);
 }
 
-/* En colonne : l'en-tête reste fixe, seul le formulaire défile */
-.fenetre[open] {
-  display: flex;
-  flex-direction: column;
-  animation: ouverture 0.18s ease-out;
+.bouton-icone--danger:hover {
+  color: var(--rouge-texte);
+  background: var(--rouge-fond);
+  border-color: rgba(255, 92, 87, 0.3);
 }
 
-.fenetre::backdrop {
-  background: rgba(22, 32, 51, 0.6);
-}
 
-.fenetre__entete {
-  flex: none;
-  padding: 24px 24px 12px;
+/* 3. En-tête ---------------------------------------------------------------- */
+
+.entete {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding: 14px 0;
+  background: rgba(10, 15, 28, 0.78);
   border-bottom: 1px solid var(--bordure);
+  backdrop-filter: blur(14px);
 }
 
-.fenetre__corps {
-  overflow-y: auto;
-  padding: 20px 24px 24px;
-}
-
-@keyframes ouverture {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.champ {
-  margin-bottom: 16px;
-}
-
-.champ > label,
-.grille-2 label {
-  display: block;
-  margin-bottom: 6px;
-  font-weight: 600;
-}
-
-.obligatoire {
-  color: var(--rouge);
-}
-
-/* Groupe « Évaluation » : probabilité et impact côte à côte */
-.champ--evaluation {
-  margin-bottom: 16px;
-  padding: 12px 16px 4px;
-  background: #f8fafc;
-  border: 1px solid var(--bordure-forte);
-  border-radius: 10px;
-}
-
-.champ--evaluation legend {
-  padding: 0 6px;
-  font-weight: 600;
-}
-
-.grille-2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-/* Calcul de la criticité affiché en direct sous les deux notes */
-.aperu {
+.entete__contenu {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin: 12px 0 8px;
-  color: var(--texte);
+  justify-content: space-between;
+  gap: 14px 24px;
 }
 
-.boutons {
+.marque {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.marque__logo {
+  flex: none;
+  display: block;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--bordure-forte), 0 8px 24px rgba(110, 168, 255, 0.2);
+}
+
+.marque__nom {
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.1;
+  background: linear-gradient(90deg, #fff, var(--accent-fort));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.marque__slogan {
+  font-size: 0.88rem;
+  color: var(--texte-doux);
+}
+
+.entete__actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  align-items: center;
   gap: 10px;
-  padding-top: 16px;
-  border-top: 1px solid var(--bordure);
 }
 
-
-/* 9. Messages et bandeau de notification ----------------------------------- */
-
-/* Encadré d'erreur dans le formulaire */
-.message {
-  margin-bottom: 16px;
-  padding: 12px 16px;
-  font-size: 0.95rem;
-  border: 1px solid transparent;
-  border-radius: 8px;
+/* Pastille d'état de l'API */
+.connexion {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 6px;
+  font-size: 0.82rem;
+  color: var(--texte-doux);
 }
 
-.message--erreur {
+.connexion__point {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--texte-doux);
+}
+
+.connexion--ok .connexion__point {
+  background: var(--vert);
+  box-shadow: 0 0 0 4px var(--vert-fond);
+}
+
+.connexion--ko {
   color: var(--rouge-texte);
-  background: var(--rouge-fond);
-  border-color: #f1b9b5;
 }
 
-.message__liste {
-  margin: 0;
-  padding-left: 20px;
+.connexion--ko .connexion__point {
+  background: var(--rouge);
+  box-shadow: 0 0 0 4px var(--rouge-fond);
+  animation: clignote 1.2s infinite;
 }
 
-/* Bandeau affiché quelques secondes en bas à droite après une action */
-.notification {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  z-index: 10;
-  max-width: 380px;
-  padding: 12px 18px;
-  color: #fff;
-  background: var(--bleu-nuit);
-  border-radius: 10px;
-  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.3);
-  animation: glissement 0.25s ease-out;
-}
-
-.notification--erreur {
-  background: var(--rouge-texte);
-}
-
-@keyframes glissement {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* Respect du réglage « réduire les animations » du système */
-@media (prefers-reduced-motion: reduce) {
-
-  *,
-  *::before,
-  *::after {
-    animation: none;
-    transition: none;
+@keyframes clignote {
+  50% {
+    opacity: 0.35;
   }
 }
 
 
-/* 10. Petits écrans -------------------------------------------------------- */
+/* 4. Indicateurs (cartes du haut) ------------------------------------------ */
 
-@media (max-width: 900px) {
-
-  .statistiques {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
-
-  .outils #bouton-nouveau {
-    margin-left: 0;
-  }
-}
-
-@media (max-width: 600px) {
-
-  .conteneur {
-    padding: 0 16px;
-  }
-
-  .entete {
-    padding: 16px 0;
-  }
-
-  .entete__logo {
-    width: 44px;
-    height: 44px;
-    border-radius: 11px;
-  }
-
-  .entete__titre {
-    font-size: 1.4rem;
-  }
-
-  .entete__soustitre {
-    font-size: 0.85rem;
-  }
-
-  .stat {
-    gap: 10px;
-    padding: 12px 14px;
-  }
-
-  .stat__valeur {
-    font-size: 1.5rem;
-  }
-
-  .carte__entete,
-  .outils,
-  .fenetre__entete,
-  .fenetre__corps {
-    padding-left: 16px;
-    padding-right: 16px;
-  }
-
-  /* Chaque outil occupe une ligne entière */
-  .outils > * {
-    flex: 1 1 100%;
-  }
-
-  .grille-2 {
-    grid-template-columns: 1fr;
-  }
-
-  .notification {
-    left: 16px;
-    right: 16px;
-    max-width: none;
-  }
-}
-
-
-/* 11. Matrice des risques, lignes colorées, confirmation de suppression ----- */
-
-/* Matrice à gauche, les quatre compteurs en 2 × 2 à droite */
-.synthese {
+.indicateurs {
   display: grid;
-  grid-template-columns: 340px minmax(0, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
-  margin: 24px 0;
+  margin: 28px 0 20px;
 }
 
-.synthese .statistiques {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: 1fr;
-  margin: 0;
+/* Les cartes de niveau sont des <button> : on retire le style par défaut */
+.indicateur {
+  --couleur: var(--accent);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 18px 20px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: var(--panneau);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  box-shadow: var(--ombre);
+  overflow: hidden;
 }
 
-.matrice-carte {
-  padding: 16px 20px 14px;
-  background: var(--carte);
+/* Liseré lumineux en haut de la carte */
+.indicateur::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--couleur);
+  box-shadow: 0 0 18px var(--couleur);
+}
+
+button.indicateur {
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.15s, background-color 0.15s;
+}
+
+button.indicateur:hover {
+  transform: translateY(-2px);
+  border-color: var(--bordure-forte);
+}
+
+.indicateur[aria-pressed="true"] {
+  border-color: var(--couleur);
+  background: linear-gradient(180deg, var(--fond-couleur), var(--panneau) 70%);
+}
+
+.indicateur--total {
+  --couleur: var(--accent);
+  --fond-couleur: var(--accent-fond);
+}
+
+.indicateur--eleve {
+  --couleur: var(--rouge);
+  --fond-couleur: var(--rouge-fond);
+}
+
+.indicateur--moyen {
+  --couleur: var(--orange);
+  --fond-couleur: var(--orange-fond);
+}
+
+.indicateur--faible {
+  --couleur: var(--vert);
+  --fond-couleur: var(--vert-fond);
+}
+
+.indicateur__libelle {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--texte-doux);
+}
+
+.indicateur__valeur {
+  font-family: var(--police-titre);
+  font-size: 2.4rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--couleur);
+  font-variant-numeric: tabular-nums;
+}
+
+.indicateur--total .indicateur__valeur {
+  color: var(--encre);
+}
+
+.indicateur__detail {
+  font-size: 0.8rem;
+  color: var(--texte-doux);
+}
+
+/* Petite jauge : part du niveau dans le total */
+.jauge {
+  display: block;
+  width: 100%;
+  height: 5px;
+  margin: 6px 0 2px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.07);
+  border-radius: 99px;
+}
+
+.jauge__barre {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--couleur);
+  border-radius: 99px;
+  transition: width 0.5s ease;
+}
+
+.indicateur--total .jauge__barre {
+  background: linear-gradient(90deg, var(--accent), var(--vert));
+}
+
+
+/* 5. Panneaux, matrice, priorités et répartition --------------------------- */
+
+.tableau-de-bord {
+  display: grid;
+  grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.panneau {
+  padding: 20px 22px;
+  background: var(--panneau);
   border: 1px solid var(--bordure);
   border-radius: var(--rayon);
   box-shadow: var(--ombre);
 }
 
-.matrice-carte__entete {
+.panneau__entete {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
-  min-height: 32px;
+  gap: 12px;
+  margin-bottom: 16px;
 }
 
-.matrice-carte__titre {
-  font-size: 1.05rem;
+.panneau__titre {
+  font-size: 1.15rem;
   line-height: 1.3;
 }
 
+.panneau__info {
+  margin-top: 2px;
+  font-size: 0.85rem;
+  color: var(--texte-doux);
+}
+
+.panneau__sous-titre {
+  margin: 22px 0 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--texte-doux);
+}
+
+/* Matrice 5 × 5 */
 .matrice-zone {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 6px 8px;
-  margin-top: 12px;
 }
 
 .matrice__titre-y,
 .matrice__titre-x {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 600;
-  color: var(--texte-secondaire);
+  color: var(--texte-doux);
   text-align: center;
 }
 
@@ -853,310 +611,37 @@ textarea {
 
 .matrice__titre-x {
   grid-column: 2;
+  padding-left: 24px;
 }
 
 .matrice {
   display: grid;
-  grid-template-columns: 20px repeat(5, minmax(0, 1fr));
-  gap: 4px;
+  grid-template-columns: 18px repeat(5, minmax(0, 1fr));
+  gap: 5px;
 }
 
 .matrice__axe {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.8rem;
-  color: var(--texte-secondaire);
+  font-size: 0.78rem;
+  color: var(--texte-doux);
   font-variant-numeric: tabular-nums;
 }
 
-/* Case pleine : teinte foncée. Case vide : même couleur, très pâle. */
 .matrice__case {
   aspect-ratio: 1;
   padding: 0;
-  font: inherit;
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: #fff;
-  background: var(--case);
-  border: 0;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.matrice__case--faible {
-  --case: var(--vert-texte);
-  --case-vide: var(--vert-fond);
-}
-
-.matrice__case--moyen {
-  --case: var(--orange-texte);
-  --case-vide: var(--orange-fond);
-}
-
-.matrice__case--eleve {
-  --case: var(--rouge-texte);
-  --case-vide: var(--rouge-fond);
-}
-
-.matrice__case--vide {
-  background: var(--case-vide);
-  cursor: default;
-}
-
-.matrice__case:not(:disabled):hover {
-  filter: brightness(1.2);
-}
-
-.matrice__case:focus-visible {
-  outline: 3px solid var(--anneau);
-  outline-offset: 2px;
-}
-
-.matrice__case[aria-pressed="true"] {
-  outline: 3px solid var(--bleu-nuit);
-  outline-offset: 2px;
-}
-
-/* Bord gauche de chaque ligne du tableau : la criticité se lit en un coup d'œil */
-.ligne--faible {
-  --niveau: var(--vert);
-}
-
-.ligne--moyen {
-  --niveau: var(--orange);
-}
-
-.ligne--eleve {
-  --niveau: var(--rouge);
-}
-
-.tableau tbody tr[class] td:first-child {
-  box-shadow: inset 4px 0 0 var(--niveau);
-}
-
-/* Confirmation de suppression */
-.fenetre--confirmation {
-  width: min(440px, calc(100vw - 32px));
-}
-
-.fenetre__texte {
-  margin-bottom: 16px;
-  color: var(--texte);
-}
-
-.bouton--destructif {
-  color: #fff;
-  background-color: var(--rouge-texte);
-}
-
-.bouton--destructif:hover {
-  background-color: #8a1f19;
-}
-
-@media (max-width: 900px) {
-
-  .synthese {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .matrice-carte {
-    width: 100%;
-    max-width: 420px;
-    margin: 0 auto;
-  }
-}
-
-
-/* 12. Thème futuriste ------------------------------------------------------- */
-
-/* Fond : halo bleu en haut à gauche et quadrillage très fin, fixes au défilement */
-body {
-  background-color: var(--arriere-plan);
-  background-image:
-    radial-gradient(900px 420px at 12% -8%, rgba(110, 168, 255, 0.16), transparent 70%),
-    linear-gradient(rgba(130, 165, 255, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(130, 165, 255, 0.045) 1px, transparent 1px);
-  background-size: auto, 44px 44px, 44px 44px;
-  background-attachment: fixed;
-}
-
-::selection {
-  background: rgba(110, 168, 255, 0.35);
-}
-
-/* Titres et chiffres en Chakra Petch ; le texte courant garde la police du système */
-h1,
-h2,
-.stat__valeur,
-.matrice__case,
-.badge__valeur {
   font-family: var(--police-titre);
-}
-
-/* En-tête : un seul mouvement, un trait de lumière qui traverse le bas au chargement */
-.entete {
-  position: relative;
-  overflow: hidden;
-  background: linear-gradient(180deg, rgba(110, 168, 255, 0.1), transparent);
-  border-bottom: 1px solid var(--bordure-forte);
-}
-
-.entete::after {
-  content: "";
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-  width: 30%;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--accent-fort), transparent);
-  animation: balayage 2.2s ease-out 0.3s 1 both;
-}
-
-@keyframes balayage {
-  from {
-    transform: translateX(-100%);
-    opacity: 1;
-  }
-  to {
-    transform: translateX(340%);
-    opacity: 0;
-  }
-}
-
-.entete__logo {
-  box-shadow: 0 0 0 1px var(--bordure-forte), 0 0 28px rgba(110, 168, 255, 0.3);
-}
-
-.entete__logo--secours {
-  color: #07101f;
-  background: var(--accent);
-}
-
-.entete__titre {
-  font-size: 2rem;
+  font-size: 1.1rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
-}
-
-/* Panneaux en verre fumé */
-.carte,
-.stat,
-.matrice-carte {
-  backdrop-filter: blur(12px);
-}
-
-.stat--total {
-  border-left-color: var(--accent);
-}
-
-.stat--total .stat__valeur {
-  color: var(--accent-fort);
-}
-
-.stat__valeur {
-  font-size: 2.1rem;
-  text-shadow: 0 0 22px color-mix(in srgb, currentColor 50%, transparent);
-}
-
-/* Champs */
-input[type="text"],
-input[type="search"],
-select,
-textarea {
-  background-color: rgba(6, 10, 20, 0.6);
-}
-
-input::placeholder,
-textarea::placeholder {
-  color: var(--texte-secondaire);
-  opacity: 0.7;
-}
-
-input:focus,
-select:focus,
-textarea:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 18px rgba(110, 168, 255, 0.2);
-}
-
-/* Boutons : l'accent est plein, la lueur n'apparaît qu'au survol */
-.bouton {
-  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.bouton--primaire {
-  color: #07101f;
-  background-color: var(--accent);
-}
-
-.bouton--primaire:hover {
-  background-color: var(--accent-fort);
-  box-shadow: 0 0 20px rgba(110, 168, 255, 0.45);
-}
-
-.bouton--secondaire {
-  background-color: rgba(255, 255, 255, 0.04);
-}
-
-.bouton--secondaire:hover {
-  background-color: rgba(110, 168, 255, 0.12);
-  border-color: var(--accent);
-}
-
-.bouton--danger {
-  background-color: transparent;
-}
-
-.bouton--destructif {
-  color: #2a0605;
-  background-color: var(--rouge);
-}
-
-.bouton--destructif:hover {
-  background-color: #ff7f7a;
-  box-shadow: 0 0 20px rgba(255, 92, 87, 0.45);
-}
-
-/* Tableau : en-têtes sobres, ligne survolée en bleu, lueur sur le bord des lignes */
-.tableau-conteneur {
-  scrollbar-color: var(--bordure-forte) transparent;
-}
-
-.tableau thead th {
-  font-size: 0.82rem;
-  letter-spacing: 0.02em;
-  text-transform: none;
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.tableau tbody tr:hover {
-  background: rgba(110, 168, 255, 0.07);
-}
-
-.tableau tbody tr[class] td:first-child {
-  box-shadow:
-    inset 4px 0 0 var(--niveau),
-    inset 48px 0 40px -40px color-mix(in srgb, var(--niveau) 40%, transparent);
-}
-
-/* Badges : la pastille brille, seul le niveau « élevé » rayonne */
-.badge {
-  border: 1px solid color-mix(in srgb, var(--pastille) 35%, transparent);
-}
-
-.badge::before {
-  box-shadow: 0 0 8px var(--pastille);
-}
-
-.badge--eleve {
-  box-shadow: 0 0 16px rgba(255, 92, 87, 0.28);
-}
-
-/* Matrice : cases pleines lumineuses, cases vides en contour discret */
-.matrice__case {
-  color: #07101f;
+  color: #0a0f1c;
+  background: var(--case);
   border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  box-shadow: 0 0 16px -4px var(--case);
+  transition: transform 0.12s, filter 0.12s;
 }
 
 .matrice__case--faible {
@@ -1174,47 +659,1127 @@ textarea:focus {
   --case-vide: var(--rouge-fond);
 }
 
-.matrice__case:not(.matrice__case--vide) {
-  box-shadow: 0 0 16px color-mix(in srgb, var(--case) 55%, transparent);
+.matrice__case--vide {
+  background: var(--case-vide);
+  border-color: rgba(255, 255, 255, 0.03);
+  box-shadow: none;
+  cursor: default;
 }
 
-.matrice__case--vide {
-  border-color: color-mix(in srgb, var(--case) 22%, transparent);
+.matrice__case:not(:disabled):hover {
+  transform: scale(1.06);
+  filter: brightness(1.12);
+}
+
+.matrice__case:focus-visible {
+  outline: 3px solid var(--anneau);
+  outline-offset: 2px;
 }
 
 .matrice__case[aria-pressed="true"] {
-  outline-color: #fff;
+  outline: 3px solid #fff;
+  outline-offset: 2px;
 }
 
-/* Fenêtres, messages et notifications */
+/* Liste « À traiter en priorité » */
+.priorites {
+  display: grid;
+  gap: 6px;
+  counter-reset: priorite;
+}
+
+.priorite {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 12px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-petit);
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.priorite::before {
+  counter-increment: priorite;
+  content: counter(priorite);
+  font-family: var(--police-titre);
+  font-weight: 700;
+  color: var(--texte-doux);
+}
+
+.priorite:hover {
+  background: var(--survol);
+  border-color: var(--bordure-forte);
+}
+
+.priorite__titre {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.priorite__proprietaire {
+  font-size: 0.82rem;
+  color: var(--texte-doux);
+  white-space: nowrap;
+}
+
+.priorites__vide {
+  padding: 14px;
+  font-size: 0.9rem;
+  color: var(--texte-doux);
+  text-align: center;
+  border: 1px dashed var(--bordure-forte);
+  border-radius: var(--rayon-petit);
+}
+
+/* Barres par catégorie */
+.repartition {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 20px;
+}
+
+.repartition__ligne {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 5px 8px;
+  font: inherit;
+  font-size: 0.88rem;
+  color: var(--texte);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.repartition__ligne:hover {
+  background: var(--survol);
+}
+
+.repartition__ligne[aria-pressed="true"] {
+  background: var(--accent-fond);
+  border-color: rgba(110, 168, 255, 0.35);
+}
+
+.repartition__nom {
+  text-align: left;
+}
+
+.repartition__piste {
+  height: 8px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 99px;
+}
+
+.repartition__barre {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, rgba(110, 168, 255, 0.6), var(--accent));
+  border-radius: 99px;
+  transition: width 0.5s ease;
+}
+
+.repartition__nombre {
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Barre empilée des statuts */
+.barre-statuts {
+  display: flex;
+  gap: 3px;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 99px;
+}
+
+.barre-statuts--vide {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.barre-statuts__segment {
+  min-width: 6px;
+  transition: flex-grow 0.5s ease;
+}
+
+.barre-statuts__segment--identifie,
+.legende__pastille--identifie {
+  background: var(--identifie);
+}
+
+.barre-statuts__segment--en-traitement,
+.legende__pastille--en-traitement {
+  background: var(--en-traitement);
+}
+
+.barre-statuts__segment--maitrise,
+.legende__pastille--maitrise {
+  background: var(--maitrise);
+}
+
+.barre-statuts__segment--accepte,
+.legende__pastille--accepte {
+  background: var(--accepte);
+}
+
+.legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-top: 10px;
+  font-size: 0.85rem;
+  color: var(--texte);
+}
+
+.legende li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legende--matrice {
+  justify-content: center;
+  margin-top: 16px;
+}
+
+.legende__pastille--faible {
+  background: var(--vert);
+}
+
+.legende__pastille--moyen {
+  background: var(--orange);
+}
+
+.legende__pastille--eleve {
+  background: var(--rouge);
+}
+
+.matrice__aide {
+  margin-top: 12px;
+  text-align: center;
+}
+
+.legende__pastille {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+
+/* 6. Barre d'outils et tableau des risques --------------------------------- */
+
+.panneau--liste {
+  padding: 0;
+  overflow: hidden;
+}
+
+.panneau--liste .panneau__entete {
+  margin: 0;
+  padding: 20px 22px 0;
+}
+
+.outils {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 22px;
+}
+
+.recherche {
+  position: relative;
+  flex: 1 1 260px;
+}
+
+.recherche .icone {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  color: var(--texte-doux);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.recherche input {
+  padding-left: 38px;
+}
+
+.outils select {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 150px;
+}
+
+.tableau-conteneur {
+  overflow-x: auto;
+  border-top: 1px solid var(--bordure);
+}
+
+.tableau {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.tableau th,
+.tableau td {
+  padding: 13px 16px;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--bordure);
+}
+
+.tableau thead th {
+  position: relative;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--texte-doux);
+  background: rgba(255, 255, 255, 0.025);
+  user-select: none;
+}
+
+/* En-têtes triables : flèche ▲ ou ▼ sur la colonne active */
+.tableau th[data-tri] {
+  cursor: pointer;
+}
+
+.tableau th[data-tri]:hover {
+  color: var(--encre);
+}
+
+.tableau th[data-tri]::after {
+  content: "↕";
+  margin-left: 6px;
+  opacity: 0.35;
+}
+
+.tableau th[aria-sort="ascending"]::after {
+  content: "▲";
+  opacity: 1;
+  color: var(--accent);
+}
+
+.tableau th[aria-sort="descending"]::after {
+  content: "▼";
+  opacity: 1;
+  color: var(--accent);
+}
+
+.tableau tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.ligne {
+  transition: background-color 0.2s;
+}
+
+.ligne:hover {
+  background: var(--survol);
+}
+
+/* Liseré coloré à gauche de chaque ligne : la criticité se lit d'un coup d'œil */
+.ligne--faible {
+  --niveau: var(--vert);
+}
+
+.ligne--moyen {
+  --niveau: var(--orange);
+}
+
+.ligne--eleve {
+  --niveau: var(--rouge);
+}
+
+.ligne td:first-child {
+  box-shadow: inset 3px 0 0 var(--niveau);
+}
+
+/* Ligne qui vient d'être créée ou modifiée */
+.ligne--surlignee {
+  animation: surbrillance 2.5s ease-out;
+}
+
+@keyframes surbrillance {
+  from {
+    background: rgba(110, 168, 255, 0.22);
+  }
+  to {
+    background: transparent;
+  }
+}
+
+.cellule-risque {
+  min-width: 240px;
+  max-width: 380px;
+}
+
+.risque__titre {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--encre);
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.risque__titre:hover {
+  color: var(--accent-fort);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.risque__infos {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 4px;
+}
+
+.risque__description {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.84rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--texte-doux);
+}
+
+.cellule-criticite {
+  white-space: nowrap;
+}
+
+.calcul {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.76rem;
+  color: var(--texte-doux);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Les textes longs sont coupés avec « … » ; le texte complet reste dans l'infobulle */
+.cellule-secondaire {
+  max-width: 170px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--texte);
+}
+
+.cellule-mesure {
+  max-width: 240px;
+}
+
+.cellule-date {
+  color: var(--texte-doux);
+  font-variant-numeric: tabular-nums;
+}
+
+.cellule-actions {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.cellule-actions .bouton-icone + .bouton-icone {
+  margin-left: 2px;
+}
+
+/* Ligne unique : liste vide, aucun résultat ou erreur */
+.ligne-message {
+  padding: 56px 24px !important;
+  text-align: center !important;
+  color: var(--texte-doux);
+}
+
+.ligne-message--erreur {
+  font-weight: 600;
+  color: var(--rouge-texte);
+}
+
+.etat-vide__titre {
+  display: block;
+  font-family: var(--police-titre);
+  font-size: 1.2rem;
+  color: var(--encre);
+}
+
+.etat-vide__texte {
+  display: block;
+  margin: 4px 0 18px;
+}
+
+.pied {
+  margin: 28px 0 36px;
+  font-size: 0.8rem;
+  text-align: center;
+  color: var(--texte-doux);
+}
+
+
+/* 7. Badges (criticité, statut, catégorie) --------------------------------- */
+
+.badge {
+  --pastille: var(--texte-doux);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 11px 3px 9px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  border-radius: 99px;
+}
+
+/* Petit rond lumineux à gauche du badge */
+.badge::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--pastille);
+  box-shadow: 0 0 8px var(--pastille);
+}
+
+.badge__valeur {
+  font-family: var(--police-titre);
+  font-size: 0.95rem;
+}
+
+.badge--faible {
+  --pastille: var(--vert);
+  color: var(--vert-texte);
+  background: var(--vert-fond);
+  border-color: rgba(61, 220, 132, 0.3);
+}
+
+.badge--moyen {
+  --pastille: var(--orange);
+  color: var(--orange-texte);
+  background: var(--orange-fond);
+  border-color: rgba(255, 176, 32, 0.3);
+}
+
+.badge--eleve {
+  --pastille: var(--rouge);
+  color: var(--rouge-texte);
+  background: var(--rouge-fond);
+  border-color: rgba(255, 92, 87, 0.35);
+}
+
+.badge--neutre {
+  color: var(--texte-doux);
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--bordure);
+}
+
+.badge--neutre::before {
+  display: none;
+}
+
+.statut {
+  --couleur-statut: var(--identifie);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--couleur-statut);
+  background: color-mix(in srgb, var(--couleur-statut) 14%, transparent);
+  border-radius: 6px;
+}
+
+.statut--identifie {
+  --couleur-statut: #a9b6d3;
+}
+
+.statut--en-traitement {
+  --couleur-statut: var(--accent-fort);
+}
+
+.statut--maitrise {
+  --couleur-statut: var(--vert-texte);
+}
+
+.statut--accepte {
+  --couleur-statut: #c8b8ff;
+}
+
+.categorie {
+  flex: none;
+  padding: 1px 8px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--texte);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--bordure);
+  border-radius: 5px;
+}
+
+
+/* 8. Fenêtres (formulaire et confirmation) --------------------------------- */
+
 .fenetre {
-  background: #0e1730;
+  width: min(680px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  padding: 0;
+  color: var(--encre);
+  background: var(--panneau-plein);
   border: 1px solid var(--bordure-forte);
-  box-shadow: 0 0 60px rgba(110, 168, 255, 0.14), 0 24px 64px rgba(0, 0, 0, 0.6);
+  border-radius: 18px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(110, 168, 255, 0.08);
+}
+
+/* En colonne : l'en-tête reste fixe, seul le formulaire défile */
+.fenetre[open] {
+  display: flex;
+  flex-direction: column;
+  animation: ouverture 0.2s ease-out;
 }
 
 .fenetre::backdrop {
-  background: rgba(4, 7, 14, 0.72);
+  background: rgba(3, 6, 14, 0.7);
   backdrop-filter: blur(4px);
 }
 
-.champ--evaluation {
-  background: rgba(110, 168, 255, 0.05);
+@keyframes ouverture {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.fenetre__entete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+  padding: 22px 24px 16px;
+  border-bottom: 1px solid var(--bordure);
+}
+
+.fenetre__corps {
+  overflow-y: auto;
+  padding: 20px 24px 24px;
+}
+
+.champ {
+  margin-bottom: 16px;
+}
+
+.champ > label,
+.evaluation legend,
+.note__libelle {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--texte);
+}
+
+.obligatoire {
+  color: var(--rouge-texte);
+}
+
+.champ__erreur {
+  margin-top: 5px;
+  font-size: 0.82rem;
+  color: var(--rouge-texte);
+}
+
+.champ__erreur:empty {
+  display: none;
+}
+
+.champ__conseil {
+  margin-top: 6px;
+  font-size: 0.82rem;
+  color: var(--orange-texte);
+}
+
+.grille-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 14px;
+}
+
+/* Bloc « Évaluation » : notes à gauche, aperçu de la criticité à droite */
+.evaluation {
+  margin: 0 0 16px;
+  padding: 14px 16px 16px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--bordure);
+  border-radius: 12px;
+}
+
+.evaluation legend {
+  padding: 0 6px;
+  margin: 0;
+}
+
+.evaluation__contenu {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+}
+
+.evaluation__notes {
+  display: grid;
+  gap: 12px;
+}
+
+.note__texte {
+  font-weight: 400;
+  color: var(--accent-fort);
+}
+
+.note__choix {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+/* Les boutons radio sont masqués : on clique sur leur label, stylé en bouton */
+.note__choix input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.note__bouton {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  font-family: var(--police-titre);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--texte);
+  background: rgba(6, 10, 20, 0.55);
+  border: 1px solid var(--bordure-forte);
+  border-radius: var(--rayon-petit);
+  cursor: pointer;
+  transition: background-color 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.note__bouton:hover {
+  border-color: var(--accent);
+  color: var(--encre);
+}
+
+.note__choix input:checked + .note__bouton {
+  color: #06101f;
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 4px 16px rgba(110, 168, 255, 0.35);
+}
+
+.note__choix input:focus-visible + .note__bouton {
+  outline: 3px solid var(--anneau);
+  outline-offset: 2px;
+}
+
+.note__choix input[aria-invalid="true"] + .note__bouton {
+  border-color: var(--rouge);
+}
+
+/* Aperçu : mini-matrice 5 × 5, calcul et badge */
+.apercu {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-width: 150px;
+}
+
+.apercu__calcul {
+  font-family: var(--police-titre);
+  font-size: 1rem;
+  color: var(--texte);
+}
+
+.mini-matrice {
+  display: grid;
+  grid-template-columns: repeat(5, 18px);
+  gap: 3px;
+}
+
+.mini-matrice__case {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  opacity: 0.28;
+  transition: opacity 0.15s, transform 0.15s;
+}
+
+.mini-matrice__case--faible {
+  background: var(--vert);
+}
+
+.mini-matrice__case--moyen {
+  background: var(--orange);
+}
+
+.mini-matrice__case--eleve {
+  background: var(--rouge);
+}
+
+.mini-matrice__case--active {
+  opacity: 1;
+  transform: scale(1.25);
+  box-shadow: 0 0 0 2px #fff, 0 0 14px rgba(255, 255, 255, 0.5);
+}
+
+.boutons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+  padding-top: 18px;
+  border-top: 1px solid var(--bordure);
+}
+
+/* Encadré d'erreur générale (refus de l'API) */
+.message {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  font-size: 0.92rem;
+  border-radius: var(--rayon-petit);
 }
 
 .message--erreur {
-  border-color: rgba(255, 92, 87, 0.45);
+  color: var(--rouge-texte);
+  background: var(--rouge-fond);
+  border: 1px solid rgba(255, 92, 87, 0.35);
 }
 
+/* Confirmation de suppression */
+.fenetre--confirmation {
+  width: min(420px, calc(100vw - 24px));
+  text-align: center;
+}
+
+.fenetre--confirmation .fenetre__corps {
+  padding: 28px 26px 24px;
+}
+
+.confirmation__icone {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 14px;
+  color: var(--rouge-texte);
+  background: var(--rouge-fond);
+  border-radius: 50%;
+}
+
+.confirmation__icone .icone {
+  width: 26px;
+  height: 26px;
+}
+
+.fenetre__texte {
+  margin: 8px 0 20px;
+  color: var(--texte);
+}
+
+.fenetre--confirmation .boutons {
+  justify-content: center;
+  border-top: 0;
+  padding-top: 0;
+}
+
+.fenetre--confirmation .bouton {
+  flex: 1;
+}
+
+
+/* 9. Notifications et chargement ------------------------------------------- */
+
 .notification {
-  background: #14203a;
-  border: 1px solid var(--accent);
-  box-shadow: 0 0 28px rgba(110, 168, 255, 0.25), 0 10px 30px rgba(0, 0, 0, 0.5);
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 400px;
+  padding: 12px 18px;
+  font-weight: 500;
+  color: var(--encre);
+  background: var(--panneau-plein);
+  border: 1px solid var(--bordure-forte);
+  border-left: 4px solid var(--vert);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  animation: glissement 0.25s ease-out;
 }
 
 .notification--erreur {
-  color: #ffd9d7;
-  background: #33110f;
-  border-color: var(--rouge);
-  box-shadow: 0 0 28px rgba(255, 92, 87, 0.25), 0 10px 30px rgba(0, 0, 0, 0.5);
+  border-left-color: var(--rouge);
+}
+
+@keyframes glissement {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Lignes grises animées pendant le premier chargement */
+.ligne-squelette td {
+  padding: 18px 16px;
+}
+
+.squelette {
+  display: block;
+  height: 14px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.04));
+  background-size: 200% 100%;
+  animation: chargement 1.2s linear infinite;
+}
+
+@keyframes chargement {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+
+/* 10. Petits écrans -------------------------------------------------------- */
+
+@media (max-width: 1100px) {
+  .tableau-de-bord {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tableau-de-bord > .panneau:first-child {
+    max-width: 480px;
+    width: 100%;
+    justify-self: center;
+  }
+
+  .cellule-date,
+  .tableau th[data-tri="date"] {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .indicateurs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .repartition {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Le tableau devient une liste de cartes : une carte par risque */
+  .tableau thead {
+    display: none;
+  }
+
+  .tableau,
+  .tableau tbody,
+  .tableau tr,
+  .tableau td {
+    display: block;
+  }
+
+  .tableau-conteneur {
+    padding: 12px;
+  }
+
+  .ligne {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 14px;
+    margin-bottom: 12px;
+    padding: 14px 16px;
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid var(--bordure);
+    border-left: 3px solid var(--niveau);
+    border-radius: 12px;
+  }
+
+  .ligne td {
+    padding: 0;
+    border: 0;
+    box-shadow: none !important;
+  }
+
+  .ligne td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--texte-doux);
+  }
+
+  .cellule-risque {
+    grid-column: 1 / -1;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .cellule-secondaire,
+  .cellule-mesure {
+    max-width: none;
+    white-space: normal;
+  }
+
+  .cellule-mesure {
+    grid-column: 1 / -1;
+  }
+
+  .cellule-date {
+    display: block !important;
+  }
+
+  .cellule-actions {
+    width: auto;
+    text-align: right;
+    align-self: end;
+  }
+}
+
+@media (max-width: 600px) {
+  .conteneur {
+    padding: 0 14px;
+  }
+
+  .entete {
+    position: static;
+  }
+
+  .entete__actions {
+    width: 100%;
+  }
+
+  .entete__actions .bouton {
+    flex: 1;
+  }
+
+  .connexion {
+    width: 100%;
+  }
+
+  .indicateur {
+    padding: 14px 16px;
+  }
+
+  .indicateur__valeur {
+    font-size: 1.9rem;
+  }
+
+  .outils select {
+    flex: 1 1 140px;
+  }
+
+  .priorite {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+
+  .priorite__proprietaire {
+    display: none;
+  }
+
+  .grille-2,
+  .evaluation__contenu {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .apercu {
+    grid-template-columns: auto auto auto;
+    align-items: center;
+  }
+
+  .notification {
+    left: 14px;
+    right: 14px;
+    bottom: 14px;
+  }
+}
+
+
+/* 11. Impression et animations réduites ------------------------------------ */
+
+/* Impression : on garde les indicateurs, la matrice et le tableau, sans boutons */
+@media print {
+  body {
+    color: #000;
+    background: #fff;
+  }
+
+  .entete {
+    position: static;
+    backdrop-filter: none;
+  }
+
+  .entete__actions,
+  .outils,
+  .cellule-actions,
+  #bouton-actualiser,
+  .notification {
+    display: none !important;
+  }
+
+  .panneau,
+  .indicateur {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+}
+
+/* Respect du réglage « réduire les animations » du système */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
