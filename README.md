@@ -108,8 +108,8 @@ curl -X POST http://localhost:3000/api/risques \
 
 | Membre | Rôle | Branche | Fichiers |
 |---|---|---|---|
-| A – _à compléter_ | Back & Data | `back` | `backend/` |
-| B – _à compléter_ | Front | `front` | `frontend/` |
+| A – Andrea (@AL68poulain) | Back & Data | `back` | `backend/` |
+| B – @Robinson69430 | Front | `front` | `frontend/` |
 | C – Maé | Doc, Qualité & DevOps | `doc` | `README.md`, `assets/`, `.gitignore` |
 
 Règles suivies :
