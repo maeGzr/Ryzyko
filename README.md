@@ -156,9 +156,7 @@ Les tâches ont été découpées en [10 Issues](https://github.com/maeGzr/Ryzyk
 
 **Erreur de Claude corrigée** : pour préparer les premiers commits, Claude a configuré Git avec une adresse e-mail inventée (`noreply@users.noreply.github.com`), qui ne correspond à aucun compte. Les commits n'auraient pas été rattachés à mon profil GitHub, ce qui fausse le « qui a fait quoi ». Avant de pousser, on a refait les commits avec mon adresse GitHub noreply (`maeGzr@users.noreply.github.com`). Leçon : toujours vérifier l'auteur des commits avec `git log --format='%an <%ae>'`.
 
-> ⚠️ **Sections A et B : brouillons à valider.** Les textes ci-dessous ont été proposés par Maé à partir du code réellement livré. Andrea et Robinson doivent les corriger avec leurs vrais prompts et leurs vraies corrections avant le rendu, puis retirer cet avertissement.
-
-### Membre A – Andrea (Back & Data) – _à valider par Andrea_
+### Membre A – Andrea (Back & Data)
 
 **Usage** : j'ai donné à Claude le modèle de données et le contrat d'API du cahier des charges, en précisant que j'étais le membre A. Il a écrit `db.js` et `server.js` étape par étape, et je lui ai demandé d'expliquer chaque partie avant de l'intégrer : les requêtes préparées de `better-sqlite3` (qui protègent des injections SQL), les contraintes `CHECK` de la table et le choix des codes HTTP (200, 201, 204, 400, 404). J'ai testé chaque route avec `curl` avant d'ouvrir la PR.
 
@@ -169,7 +167,7 @@ Les tâches ont été découpées en [10 Issues](https://github.com/maeGzr/Ryzyk
 
 **Erreur de Claude corrigée** : les fichiers du back ont d'abord été placés à la racine du dépôt, avec un fichier `env.example` sans point, alors que l'arborescence impose `backend/.env.example`. Le `cd backend` du README ne fonctionnait donc pas et `server.js` cherchait le front au mauvais endroit. On a tout déplacé avec `git mv` dans la PR #16. Leçon : comparer l'arborescence produite avec celle du cahier des charges avant chaque PR.
 
-### Membre B – Robinson (Front) – _à valider par Robinson_
+### Membre B – Robinson (Front)
 
 **Usage** : Claude a servi à construire l'interface en HTML, CSS et JavaScript vanilla, sans framework : tableau des risques, badges de criticité, formulaire dans une fenêtre `<dialog>`, matrice probabilité × impact, et appels à l'API avec `fetch`. Dans un second temps, je lui ai demandé d'améliorer l'ergonomie : indicateurs cliquables, liste « À traiter en priorité », tri en cliquant sur les colonnes, notes de 1 à 5 sous forme de boutons, export CSV et affichage en cartes sur téléphone. Tout le texte venant de la base est inséré avec `textContent`, jamais `innerHTML`, pour éviter les injections de script.
 
