@@ -14,6 +14,8 @@ app.use(express.json());
 
 // Le frontend est servi par Express : même origine, donc pas de CORS
 app.use(express.static(path.join(__dirname, '..', 'frontend')));
+// Le logo et les captures (dossier assets/ à la racine) sont servis sous /assets
+app.use('/assets', express.static(path.join(__dirname, '..', 'assets')));
 
 // La criticité n'est pas stockée : elle est calculée à chaque lecture
 const SELECT = 'SELECT *, probabilite * impact AS criticite FROM risques';
