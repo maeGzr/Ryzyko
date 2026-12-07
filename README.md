@@ -124,13 +124,35 @@ _Liens vers les PR et Issues principales : à compléter._
 
 ## 5. Retour sur l'utilisation de Claude
 
-**Usage** : _à compléter (comment chaque membre a utilisé Claude)._
+### Membre C – Maé (Doc, Qualité & DevOps)
+
+**Usage** : j'ai donné à Claude le fichier de contexte du projet (stack, arborescence, contrat d'API, rôles), puis je lui ai dit que j'étais le membre C pour qu'il ne travaille que sur mes fichiers. Il m'a proposé un plan pour ma partie et je lui ai demandé de me montrer chaque livrable avant de le pousser. Il a rédigé le premier jet de ce README, dessiné le logo, créé les 10 Issues (#2 à #11) avec leurs labels et assignations, et préparé une check-list de relecture des PR. Je l'ai aussi utilisé pour comprendre certaines consignes.
+
+**Deux prompts utiles** :
+
+1. « Tu peux cocher ce qu'on a déjà fait et puis me dire ce qu'il reste à faire » : Claude a comparé l'état du dépôt (branches, PR, Issues) avec le cahier des charges et m'a donné une liste claire et ordonnée des tâches restantes.
+2. « Ça sert à quoi les captures ? » : il m'a expliqué que les captures montrent l'application au formateur directement sur GitHub, sans la lancer, et servent de preuve qu'elle fonctionnait au rendu.
+
+**Erreur de Claude corrigée** : pour préparer les premiers commits, Claude a configuré Git avec une adresse e-mail inventée (`noreply@users.noreply.github.com`), qui ne correspond à aucun compte. Les commits n'auraient pas été rattachés à mon profil GitHub, ce qui fausse le « qui a fait quoi ». Avant de pousser, on a refait les commits avec mon adresse GitHub noreply (`maeGzr@users.noreply.github.com`). Leçon : toujours vérifier l'auteur des commits avec `git log --format='%an <%ae>'`.
+
+### Membre A – Andrea (Back & Data)
+
+**Usage** : _à compléter par Andrea._
 
 **Deux prompts utiles** :
 
 1. _à compléter_
 2. _à compléter_
 
-**Erreur(s) de Claude corrigée(s)** :
+**Erreur de Claude corrigée** : _à compléter._
 
-- _à compléter (ce que Claude a proposé, pourquoi c'était faux, comment on l'a corrigé)._
+### Membre B – Robinson (Front)
+
+**Usage** : _à compléter par Robinson._
+
+**Deux prompts utiles** :
+
+1. _à compléter_
+2. _à compléter_
+
+**Erreur de Claude corrigée** : _à compléter._
