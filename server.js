@@ -1,0 +1,110 @@
+// server.js : serveur Express + API CRUD /api/risques + service du frontend
+require('dotenv').config();
+const path = require('path');
+const express = require('express');
+const db = require('./db');
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+const CATEGORIES = ['Technique', 'Humain', 'Juridique', 'Financier'];
+const STATUTS = ['Identifié', 'En traitement', 'Maîtrisé', 'Accepté'];
+
+app.use(express.json());
+
+// Le frontend est servi par Express : même origine, donc pas de CORS
+app.use(express.static(path.join(__dirname, '..', 'frontend')));
+
+// La criticité n'est pas stockée : elle est calculée à chaque lecture
+const SELECT = 'SELECT *, probabilite * impact AS criticite FROM risques';
+
+// Valide le body. Renvoie { erreur } ou { donnees } (données nettoyées).
+function valider(body) {
+  const b = body || {};
+  const titre = typeof b.titre === 'string' ? b.titre.trim() : '';
+  if (!titre) return { erreur: 'Le titre est obligatoire.' };
+
+  if (!CATEGORIES.includes(b.categorie)) {
+    return { erreur: 'Catégorie invalide (' + CATEGORIES.join(', ') + ').' };
+  }
+  if (!Number.isInteger(b.probabilite) || b.probabilite < 1 || b.probabilite > 5) {
+    return { erreur: 'La probabilité doit être un entier entre 1 et 5.' };
+  }
+  if (!Number.isInteger(b.impact) || b.impact < 1 || b.impact > 5) {
+    return { erreur: "L'impact doit être un entier entre 1 et 5." };
+  }
+  const statut = b.statut === undefined ? 'Identifié' : b.statut;
+  if (!STATUTS.includes(statut)) {
+    return { erreur: 'Statut invalide (' + STATUTS.join(', ') + ').' };
+  }
+
+  return {
+    donnees: {
+      titre,
+      description: b.description || null,
+      categorie: b.categorie,
+      probabilite: b.probabilite,
+      impact: b.impact,
+      proprietaire: b.proprietaire || null,
+      statut,
+      mesure: b.mesure || null,
+    },
+  };
+}
+
+// GET /api/risques : liste
+app.get('/api/risques', (req, res) => {
+  res.status(200).json(db.prepare(SELECT + ' ORDER BY id').all());
+});
+
+// GET /api/risques/:id : un risque
+app.get('/api/risques/:id', (req, res) => {
+  const risque = db.prepare(SELECT + ' WHERE id = ?').get(req.params.id);
+  if (!risque) return res.status(404).json({ erreur: 'Risque introuvable.' });
+  res.status(200).json(risque);
+});
+
+// POST /api/risques : création
+app.post('/api/risques', (req, res) => {
+  const { erreur, donnees } = valider(req.body);
+  if (erreur) return res.status(400).json({ erreur });
+
+  const info = db
+    .prepare(
+      `INSERT INTO risques (titre, description, categorie, probabilite, impact, proprietaire, statut, mesure)
+       VALUES (@titre, @description, @categorie, @probabilite, @impact, @proprietaire, @statut, @mesure)`
+    )
+    .run(donnees);
+
+  const cree = db.prepare(SELECT + ' WHERE id = ?').get(info.lastInsertRowid);
+  res.status(201).json(cree);
+});
+
+// PUT /api/risques/:id : modification
+app.put('/api/risques/:id', (req, res) => {
+  const existe = db.prepare('SELECT id FROM risques WHERE id = ?').get(req.params.id);
+  if (!existe) return res.status(404).json({ erreur: 'Risque introuvable.' });
+
+  const { erreur, donnees } = valider(req.body);
+  if (erreur) return res.status(400).json({ erreur });
+
+  db.prepare(
+    `UPDATE risques SET titre = @titre, description = @description, categorie = @categorie,
+       probabilite = @probabilite, impact = @impact, proprietaire = @proprietaire,
+       statut = @statut, mesure = @mesure
+     WHERE id = @id`
+  ).run({ ...donnees, id: req.params.id });
+
+  res.status(200).json(db.prepare(SELECT + ' WHERE id = ?').get(req.params.id));
+});
+
+// DELETE /api/risques/:id : suppression
+app.delete('/api/risques/:id', (req, res) => {
+  const info = db.prepare('DELETE FROM risques WHERE id = ?').run(req.params.id);
+  if (info.changes === 0) return res.status(404).json({ erreur: 'Risque introuvable.' });
+  res.status(204).end();
+});
+
+app.listen(PORT, () => {
+  console.log('Ryzyko disponible sur http://localhost:' + PORT);
+});
