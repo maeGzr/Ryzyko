@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Ryzyko permet aux entreprises de recenser, évaluer et suivre leurs risques.">
+  <meta name="theme-color" content="#0a0f1c">
+  <title>Ryzyko – Registre des risques</title>
+  <!-- Icône d'onglet dessinée en SVG : elle ne dépend d'aucun fichier externe -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a0f1c'/%3E%3Cpath d='M7 22a9 9 0 0 1 18 0' fill='none' stroke='%236ea8ff' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M16 22l5-7' stroke='%23ff5c57' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+
+  <!-- ===================== En-tête ===================== -->
+  <header class="entete">
+    <div class="conteneur entete__contenu">
+      <div class="marque">
+        <!-- Le logo officiel est dans /assets. S'il n'est pas servi par Express,
+             app.js le remplace par la jauge dessinée juste en dessous. -->
+        <img class="marque__logo" id="logo" src="/assets/logo.png" alt="Logo Ryzyko" width="52" height="52">
+        <svg class="marque__logo marque__logo--secours" id="logo-secours" hidden viewBox="0 0 52 52" aria-hidden="true">
+          <rect width="52" height="52" rx="14" fill="#111a30"/>
+          <path d="M12 35a14 14 0 0 1 28 0" fill="none" stroke="#2a3a5e" stroke-width="5" stroke-linecap="round"/>
+          <path d="M12 35a14 14 0 0 1 7-12.1" fill="none" stroke="#3ddc84" stroke-width="5" stroke-linecap="round"/>
+          <path d="M19 22.9a14 14 0 0 1 14 0" fill="none" stroke="#ffb020" stroke-width="5"/>
+          <path d="M33 22.9a14 14 0 0 1 7 12.1" fill="none" stroke="#ff5c57" stroke-width="5" stroke-linecap="round"/>
+          <path d="M26 35l7-10" stroke="#e8eefb" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="26" cy="35" r="3" fill="#e8eefb"/>
+        </svg>
+        <div>
+          <h1 class="marque__nom">Ryzyko</h1>
+          <p class="marque__slogan">Registre des risques de l'entreprise</p>
+        </div>
+      </div>
+
+      <div class="entete__actions">
+        <span class="connexion" id="connexion" title="État de la connexion à l'API">
+          <span class="connexion__point"></span><span id="connexion-texte">Connexion…</span>
+        </span>
+        <button type="button" class="bouton bouton--secondaire" id="bouton-exporter" title="Télécharger la liste affichée au format CSV (Excel)">
+          <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14"/></svg>
+          Exporter
+        </button>
+        <button type="button" class="bouton bouton--primaire" id="bouton-nouveau" title="Raccourci : touche N">
+          <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Nouveau risque
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="conteneur">
+
+    <!-- ===================== Indicateurs ===================== -->
+    <!-- Les cartes de niveau sont aussi des filtres : un clic n'affiche que ce niveau. -->
+    <section class="indicateurs" aria-label="Synthèse des risques">
+      <article class="indicateur indicateur--total">
+        <p class="indicateur__libelle">Risques recensés</p>
+        <p class="indicateur__valeur" id="stat-total">0</p>
+        <div class="jauge" aria-hidden="true"><span class="jauge__barre" id="jauge-traites"></span></div>
+        <p class="indicateur__detail" id="stat-traites">0 % maîtrisés ou acceptés</p>
+      </article>
+
+      <button type="button" class="indicateur indicateur--eleve" data-niveau="eleve" aria-pressed="false">
+        <span class="indicateur__libelle">Élevés</span>
+        <span class="indicateur__valeur" id="stat-eleve">0</span>
+        <span class="jauge" aria-hidden="true"><span class="jauge__barre" id="jauge-eleve"></span></span>
+        <span class="indicateur__detail">criticité de 15 à 25</span>
+      </button>
+
+      <button type="button" class="indicateur indicateur--moyen" data-niveau="moyen" aria-pressed="false">
+        <span class="indicateur__libelle">Moyens</span>
+        <span class="indicateur__valeur" id="stat-moyen">0</span>
+        <span class="jauge" aria-hidden="true"><span class="jauge__barre" id="jauge-moyen"></span></span>
+        <span class="indicateur__detail">criticité de 7 à 14</span>
+      </button>
+
+      <button type="button" class="indicateur indicateur--faible" data-niveau="faible" aria-pressed="false">
+        <span class="indicateur__libelle">Faibles</span>
+        <span class="indicateur__valeur" id="stat-faible">0</span>
+        <span class="jauge" aria-hidden="true"><span class="jauge__barre" id="jauge-faible"></span></span>
+        <span class="indicateur__detail">criticité de 1 à 6</span>
+      </button>
+    </section>
+
+    <div class="tableau-de-bord">
+
+      <!-- ===================== Matrice 5 × 5 ===================== -->
+      <section class="panneau" aria-labelledby="titre-matrice">
+        <div class="panneau__entete">
+          <div>
+            <h2 class="panneau__titre" id="titre-matrice">Matrice des risques</h2>
+            <p class="panneau__info">Cliquez sur une case pour filtrer la liste.</p>
+          </div>
+          <button type="button" class="bouton bouton--petit bouton--fantome" id="matrice-effacer" hidden>Tout afficher</button>
+        </div>
+        <div class="matrice-zone">
+          <span class="matrice__titre-y">Probabilité →</span>
+          <div class="matrice" id="matrice"></div>
+          <span class="matrice__titre-x">Impact →</span>
+        </div>
+        <ul class="legende legende--matrice">
+          <li><span class="legende__pastille legende__pastille--faible"></span>Faible (1 à 6)</li>
+          <li><span class="legende__pastille legende__pastille--moyen"></span>Moyen (7 à 14)</li>
+          <li><span class="legende__pastille legende__pastille--eleve"></span>Élevé (15 à 25)</li>
+        </ul>
+        <p class="panneau__info matrice__aide">Criticité = probabilité × impact. Plus une case est en haut à droite, plus le risque est grave.</p>
+      </section>
+
+      <!-- ===================== Priorités et répartition ===================== -->
+      <section class="panneau" aria-labelledby="titre-priorites">
+        <div class="panneau__entete">
+          <div>
+            <h2 class="panneau__titre" id="titre-priorites">À traiter en priorité</h2>
+            <p class="panneau__info">Risques les plus critiques, ni maîtrisés ni acceptés.</p>
+          </div>
+        </div>
+        <ol class="priorites" id="priorites"></ol>
+
+        <h3 class="panneau__sous-titre">Répartition par catégorie</h3>
+        <ul class="repartition" id="repartition-categories"></ul>
+
+        <h3 class="panneau__sous-titre">Avancement du traitement</h3>
+        <div class="barre-statuts" id="barre-statuts" role="img" aria-label="Répartition des risques par statut"></div>
+        <ul class="legende" id="legende-statuts"></ul>
+      </section>
+    </div>
+
+    <!-- ===================== Liste des risques ===================== -->
+    <section class="panneau panneau--liste" aria-labelledby="titre-liste">
+      <div class="panneau__entete">
+        <div>
+          <h2 class="panneau__titre" id="titre-liste">Liste des risques</h2>
+          <p class="panneau__info" id="compteur" role="status"></p>
+        </div>
+        <button type="button" class="bouton bouton--petit bouton--fantome" id="bouton-actualiser" title="Recharger depuis le serveur">
+          <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+          Actualiser
+        </button>
+      </div>
+
+      <!-- Recherche, filtres et tri : ils agissent sur la liste sans rappeler l'API -->
+      <div class="outils">
+        <label class="recherche">
+          <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+          <input type="search" id="recherche" placeholder="Rechercher (titre, propriétaire, mesure…)   /" aria-label="Rechercher un risque">
+        </label>
+        <select id="filtre-categorie" aria-label="Filtrer par catégorie">
+          <option value="">Toutes les catégories</option>
+          <option>Technique</option>
+          <option>Humain</option>
+          <option>Juridique</option>
+          <option>Financier</option>
+        </select>
+        <select id="filtre-niveau" aria-label="Filtrer par criticité">
+          <option value="">Toutes les criticités</option>
+          <option value="eleve">Élevée (15 à 25)</option>
+          <option value="moyen">Moyenne (7 à 14)</option>
+          <option value="faible">Faible (1 à 6)</option>
+        </select>
+        <select id="filtre-statut" aria-label="Filtrer par statut">
+          <option value="">Tous les statuts</option>
+          <option>Identifié</option>
+          <option>En traitement</option>
+          <option>Maîtrisé</option>
+          <option>Accepté</option>
+        </select>
+        <select id="tri" aria-label="Trier la liste">
+          <option value="criticite-desc">Criticité décroissante</option>
+          <option value="criticite-asc">Criticité croissante</option>
+          <option value="titre-asc">Titre (A → Z)</option>
+          <option value="titre-desc">Titre (Z → A)</option>
+          <option value="date-desc">Plus récents d'abord</option>
+          <option value="date-asc">Plus anciens d'abord</option>
+          <option value="statut-asc">Statut (à traiter d'abord)</option>
+          <option value="statut-desc">Statut (traités d'abord)</option>
+        </select>
+        <button type="button" class="bouton bouton--petit bouton--fantome" id="bouton-reinitialiser" hidden>Effacer les filtres</button>
+      </div>
+
+      <!-- Les lignes du tableau sont créées par app.js à partir des données de l'API -->
+      <div class="tableau-conteneur">
+        <table class="tableau">
+          <thead>
+            <tr>
+              <th scope="col" data-tri="titre">Risque</th>
+              <th scope="col" data-tri="criticite">Criticité</th>
+              <th scope="col" data-tri="statut">Statut</th>
+              <th scope="col">Propriétaire</th>
+              <th scope="col">Mesure de traitement</th>
+              <th scope="col" data-tri="date">Créé le</th>
+              <th scope="col"><span class="visuellement-masque">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody id="corps-risques"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="pied">Ryzyko · projet DevOps · données enregistrées dans SQLite via l'API <code>/api/risques</code></p>
+  </main>
+
+  <!-- ===================== Fenêtre : créer / modifier ===================== -->
+  <!-- L'attribut name de chaque champ reprend le nom de la colonne dans la table « risques ». -->
+  <dialog class="fenetre" id="fenetre-formulaire" aria-labelledby="titre-formulaire">
+    <div class="fenetre__entete">
+      <div>
+        <h2 class="panneau__titre" id="titre-formulaire">Nouveau risque</h2>
+        <p class="panneau__info">Les champs marqués d'un <span class="obligatoire">*</span> sont obligatoires.</p>
+      </div>
+      <button type="button" class="bouton-icone" id="bouton-fermer" aria-label="Fermer">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+
+    <form id="formulaire" class="fenetre__corps" novalidate>
+      <!-- Erreurs de validation ou refus de l'API -->
+      <div class="message message--erreur" id="message-formulaire" role="alert" hidden></div>
+
+      <div class="champ">
+        <label for="titre">Titre <span class="obligatoire">*</span></label>
+        <input type="text" id="titre" name="titre" placeholder="Ex. : Panne du serveur de fichiers" maxlength="100" autocomplete="off" required>
+        <p class="champ__erreur" data-erreur="titre"></p>
+      </div>
+
+      <div class="grille-2">
+        <div class="champ">
+          <label for="categorie">Catégorie <span class="obligatoire">*</span></label>
+          <select id="categorie" name="categorie" required>
+            <option value="">Choisir…</option>
+            <option>Technique</option>
+            <option>Humain</option>
+            <option>Juridique</option>
+            <option>Financier</option>
+          </select>
+          <p class="champ__erreur" data-erreur="categorie"></p>
+        </div>
+        <div class="champ">
+          <label for="statut">Statut</label>
+          <select id="statut" name="statut">
+            <option>Identifié</option>
+            <option>En traitement</option>
+            <option>Maîtrisé</option>
+            <option>Accepté</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="champ">
+        <label for="description">Description</label>
+        <textarea id="description" name="description" rows="2" maxlength="500" placeholder="Ex. : Un seul serveur, aucune redondance"></textarea>
+      </div>
+
+      <!-- Évaluation : deux rangées de 5 boutons radio. La criticité est calculée en direct. -->
+      <fieldset class="evaluation">
+        <legend>Évaluation <span class="obligatoire">*</span></legend>
+
+        <div class="evaluation__contenu">
+          <div class="evaluation__notes">
+            <div class="note" role="radiogroup" aria-labelledby="libelle-probabilite">
+              <p class="note__libelle" id="libelle-probabilite">Probabilité <span class="note__texte" id="texte-probabilite"></span></p>
+              <div class="note__choix" id="choix-probabilite"></div>
+              <p class="champ__erreur" data-erreur="probabilite"></p>
+            </div>
+            <div class="note" role="radiogroup" aria-labelledby="libelle-impact">
+              <p class="note__libelle" id="libelle-impact">Impact <span class="note__texte" id="texte-impact"></span></p>
+              <div class="note__choix" id="choix-impact"></div>
+              <p class="champ__erreur" data-erreur="impact"></p>
+            </div>
+          </div>
+
+          <div class="apercu" aria-live="polite">
+            <div class="mini-matrice" id="mini-matrice" aria-hidden="true"></div>
+            <p class="apercu__calcul"><span id="apercu-calcul">– × –</span> =</p>
+            <span class="badge badge--neutre" id="apercu-badge">–</span>
+          </div>
+        </div>
+      </fieldset>
+
+      <div class="champ">
+        <label for="proprietaire">Propriétaire</label>
+        <input type="text" id="proprietaire" name="proprietaire" placeholder="Ex. : Service IT, Mme Martin…" maxlength="100" autocomplete="off">
+      </div>
+
+      <div class="champ">
+        <label for="mesure">Mesure de traitement</label>
+        <textarea id="mesure" name="mesure" rows="2" maxlength="500" placeholder="Ex. : Sauvegarde quotidienne et second serveur"></textarea>
+        <p class="champ__conseil" id="conseil-mesure" hidden>Conseil : un risque élevé devrait avoir une mesure de traitement.</p>
+      </div>
+
+      <div class="boutons">
+        <button type="button" class="bouton bouton--secondaire" id="bouton-annuler">Annuler</button>
+        <button type="submit" class="bouton bouton--primaire" id="bouton-enregistrer">Enregistrer le risque</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===================== Fenêtre : confirmation de suppression ===================== -->
+  <dialog class="fenetre fenetre--confirmation" id="fenetre-suppression" aria-labelledby="titre-suppression">
+    <form method="dialog" class="fenetre__corps">
+      <div class="confirmation__icone" aria-hidden="true">
+        <svg class="icone" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13"/></svg>
+      </div>
+      <h2 class="panneau__titre" id="titre-suppression">Supprimer ce risque ?</h2>
+      <p class="fenetre__texte" id="texte-suppression"></p>
+      <div class="boutons">
+        <button type="submit" value="annuler" class="bouton bouton--secondaire" autofocus>Annuler</button>
+        <button type="submit" value="confirmer" class="bouton bouton--destructif">Supprimer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Bandeau de confirmation ou d'erreur, affiché quelques secondes -->
+  <div class="notification" id="notification" role="status" aria-live="polite" hidden></div>
+
+</body>
+</html>
