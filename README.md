@@ -42,6 +42,7 @@ Ouvrir ensuite **http://localhost:3000** dans un navigateur.
 
 - Le fichier de base `backend/ryzyko.db` est créé automatiquement au premier démarrage.
 - Les données sont conservées après un arrêt (`Ctrl + C`) et une relance du serveur.
+- Testé le 7 décembre 2026 sur un clone frais avec Node.js 22 : les commandes ci-dessus suffisent, et les risques créés sont toujours là après un redémarrage du serveur.
 - Pour repartir d'une base vide : arrêter le serveur, supprimer `backend/ryzyko.db`, relancer.
 
 > Sous Windows (PowerShell), remplacer `cp .env.example .env` par `copy .env.example .env`.
