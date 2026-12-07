@@ -193,7 +193,7 @@ async function lireMessageErreur(reponse) {
 
     // Le contrat ne fixe pas la forme d'une erreur. On accepte les trois écritures
     // les plus courantes : { "error": "…" }, { "message": "…" } et { "erreurs": ["…"] }.
-    for (const cle of ['error', 'message', 'erreurs']) {
+    for (const cle of ['erreur', 'error', 'message', 'erreurs']) {
       const valeur = corps[cle];
       if (typeof valeur === 'string' && valeur) return valeur;
       if (Array.isArray(valeur)) {
