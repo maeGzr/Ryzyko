@@ -1040,7 +1040,8 @@ function gererLogo() {
 function gererRaccourcis(evenement) {
   const cible = evenement.target;
   const enSaisie = cible.matches('input, textarea, select') || cible.isContentEditable;
-  const fenetreOuverte = fenetre.open || fenetreSuppression.open;
+  // Toute fenêtre ouverte (risque, suppression, audit) bloque les raccourcis.
+  const fenetreOuverte = document.querySelector('dialog[open]') !== null;
   if (enSaisie || fenetreOuverte || evenement.ctrlKey || evenement.metaKey || evenement.altKey) return;
 
   if (evenement.key === 'n' || evenement.key === 'N') {

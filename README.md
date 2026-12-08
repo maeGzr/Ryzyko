@@ -51,9 +51,9 @@ Ouvrir ensuite **http://localhost:3000** dans un navigateur.
 
 ```
 ryzyko/
-├── assets/      logo.png, capture-liste.png, capture-formulaire.png
-├── backend/     server.js, db.js, package.json, .env.example
-├── frontend/    index.html, style.css, app.js
+├── assets/      logo.png, captures d'écran (liste, formulaire, audits)
+├── backend/     server.js, db.js, audits.js, referentiels.js, package.json, .env.example
+├── frontend/    index.html, style.css, app.js, audits.js
 ├── .gitignore   node_modules/, .env, *.db
 └── README.md
 ```
@@ -180,3 +180,50 @@ Les tâches ont été découpées en [10 Issues](https://github.com/maeGzr/Ryzyk
 
 - Le front a d'abord été déposé à la racine du dépôt (`index.html`, `style.css`, `app.js`) alors qu'Express sert seulement le dossier `frontend/`. Résultat : `http://localhost:3000` affichait « Cannot GET / ». Les trois fichiers ont été déplacés dans `frontend/` avec `git mv`.
 - Pour afficher les erreurs de l'API, Claude lisait les clés `error` ou `message` de la réponse, alors que notre backend renvoie `{ "erreur": "…" }`. Le message précis (« Le titre est obligatoire. ») était donc remplacé par un message générique. On a ajouté la clé `erreur`. Leçon : relire le code du back au lieu de supposer le format des réponses.
+
+---
+
+## 6. Version 2 : audits de conformité NIS2 et ISO 27001
+
+Le bouton **Audit** (en haut à droite) permet d'auditer une entreprise selon l'un des deux référentiels :
+
+| Référentiel | Ce que contient la grille |
+|---|---|
+| **NIS2** (directive (UE) 2022/2555) | Gouvernance (art. 20), les 10 mesures minimales de l'art. 21.2 a à j, notification des incidents (art. 23) : 15 contrôles |
+| **ISO/IEC 27001:2022** | Clauses 4 à 10 du système de management (SMSI) et une sélection de mesures de l'annexe A (5.x à 8.x) : 29 contrôles |
+
+La grille ISO ne reprend pas les 93 mesures de l'annexe A : elle sert à un audit de première approche, pas à une certification.
+
+- **Daté** : chaque audit a une date (jamais dans le futur).
+- **Noté** : chaque contrôle est *conforme* (1 point), *partiel* (0,5), *non conforme* (0) ou *non applicable* (pas compté). Note = points ÷ contrôles applicables × 100. Conforme dès 80 %, partiellement conforme de 50 à 79 %, non conforme en dessous.
+- **Rappel tous les 6 mois** : le prochain audit est prévu 6 mois après le dernier, pour chaque entreprise et chaque référentiel. Un bandeau en haut de page signale les audits en retard et ceux à faire dans les 30 jours ; le bouton « Auditer » ouvre un nouvel audit pré-rempli avec les réponses du précédent.
+- **Frise chronologique** : un rail par entreprise et par référentiel, avec la note de chaque audit, l'évolution depuis le précédent et la prochaine échéance.
+
+![Audits de conformité](assets/capture-audits.png)
+
+![Grille d'audit](assets/capture-audit-formulaire.png)
+
+### Table `audits`
+
+| Champ | Type | Règle |
+|---|---|---|
+| `id` | INTEGER | Clé primaire auto-incrémentée |
+| `entreprise` | TEXT | Obligatoire |
+| `referentiel` | TEXT | `NIS2` ou `ISO27001` |
+| `date_audit` | TEXT | AAAA-MM-JJ, obligatoire |
+| `auditeur` | TEXT | Facultatif |
+| `reponses` | TEXT | JSON `{ "id du contrôle": "conforme" \| "partiel" \| "non_conforme" \| "non_applicable" }`, tous les contrôles obligatoires |
+| `score` | INTEGER | Calculé par le serveur (0 à 100) |
+| `observations` | TEXT | Facultatif |
+| `date_creation` | TEXT | Automatique |
+
+L'API renvoie aussi des champs calculés : `niveau`, `prochain_audit` (date + 6 mois), `jours_restants` et `rappel` (`a_jour`, `bientot`, `depasse` ou `remplace` quand un audit plus récent existe).
+
+| Méthode | Route | Réponse |
+|---|---|---|
+| GET | `/api/referentiels` | 200 + grilles de contrôles |
+| GET | `/api/audits` | 200 + tableau JSON (sans le détail des réponses) |
+| GET | `/api/audits/:id` | 200 avec les réponses, ou 404 |
+| POST | `/api/audits` | 201 + audit créé, ou 400 |
+| PUT | `/api/audits/:id` | 200, 400 ou 404 |
+| DELETE | `/api/audits/:id` | 204 ou 404 |

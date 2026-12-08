@@ -3,6 +3,7 @@ require('dotenv').config();
 const path = require('path');
 const express = require('express');
 const db = require('./db');
+const routesAudits = require('./audits');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -106,6 +107,9 @@ app.delete('/api/risques/:id', (req, res) => {
   if (info.changes === 0) return res.status(404).json({ erreur: 'Risque introuvable.' });
   res.status(204).end();
 });
+
+// v2 : audits de conformité NIS2 / ISO 27001 (voir audits.js)
+app.use('/api', routesAudits);
 
 app.listen(PORT, () => {
   console.log('Ryzyko disponible sur http://localhost:' + PORT);
