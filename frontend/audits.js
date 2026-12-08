@@ -385,7 +385,8 @@ function afficherTableauAudits() {
       rapport.title = "Rapport d'audit (PDF)";
       rapport.setAttribute('aria-label', `Rapport de l'audit du ${formaterDate(a.date_audit)} de ${a.entreprise}`);
 
-      const supprimer = creerElement('button', 'bouton-icone bouton-icone--danger', creerIcone(ICONE_SUPPRIMER));
+      // v2 connexion : bouton masqué pour les non-administrateurs (classe admin-seulement).
+      const supprimer = creerElement('button', 'bouton-icone bouton-icone--danger admin-seulement', creerIcone(ICONE_SUPPRIMER));
       supprimer.type = 'button';
       supprimer.title = 'Supprimer';
       supprimer.setAttribute('aria-label', `Supprimer l'audit du ${formaterDate(a.date_audit)} de ${a.entreprise}`);
@@ -746,7 +747,8 @@ async function ouvrirAudit(audit = null, modele = null) {
   champs.entreprise.value = source.entreprise ?? '';
   champs.date_audit.value = detail ? detail.date_audit : aujourdhuiISO();
   champs.date_audit.max = aujourdhuiISO();
-  champs.auditeur.value = source.auditeur ?? '';
+  // v2 connexion : un nouvel audit est signé par l'utilisateur connecté.
+  champs.auditeur.value = detail ? detail.auditeur ?? '' : utilisateurConnecte?.nom ?? source.auditeur ?? '';
   champs.observations.value = detail ? detail.observations ?? '' : '';
   const code = source.referentiel ?? '';
   for (const radio of formulaireAudit.querySelectorAll('input[name="referentiel"]')) radio.checked = radio.value === code;

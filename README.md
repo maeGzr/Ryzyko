@@ -38,7 +38,7 @@ npm install
 npm start
 ```
 
-Ouvrir ensuite **http://localhost:3000** dans un navigateur.
+Ouvrir ensuite **http://localhost:3000** dans un navigateur, puis se connecter avec un des comptes de démonstration (voir [section 13](#13-version-2--connexion-et-rôles)) : par exemple `mae` / `123456`.
 
 - Le fichier de base `backend/ryzyko.db` est créé automatiquement au premier démarrage.
 - Les données sont conservées après un arrêt (`Ctrl + C`) et une relance du serveur.
@@ -52,10 +52,10 @@ Ouvrir ensuite **http://localhost:3000** dans un navigateur.
 ```
 ryzyko/
 ├── assets/      logo.png, captures d'écran (liste, formulaire, audits)
-├── backend/     server.js, db.js, audits.js, actions.js, referentiels.js, delais.js, package.json, .env.example
+├── backend/     server.js, db.js, auth.js, audits.js, actions.js, referentiels.js, delais.js, package.json, .env.example
 │                uploads/ (pièces jointes des audits, créé au besoin, ignoré par Git)
-├── frontend/    index.html, style.css, app.js, audits.js, plans.js, tableau-de-bord.js,
-│                rapport.html, rapport.css, rapport.js
+├── frontend/    index.html, style.css, session.js, app.js, audits.js, plans.js, tableau-de-bord.js,
+│                connexion.html, connexion.js, rapport.html, rapport.css, rapport.js
 ├── .gitignore   node_modules/, .env, *.db, backend/uploads/
 └── README.md
 ```
@@ -333,3 +333,24 @@ Au-dessus des audits, un tableau de bord résume la conformité :
 Survoler un point ou une barre affiche le détail ; un clic ouvre l'audit. Les graphiques sont dessinés en SVG, sans librairie ; chaque entreprise garde la même couleur d'un graphique à l'autre, et la palette a été vérifiée pour les personnes daltoniennes.
 
 ![Tableau de bord de conformité](assets/capture-tableau-conformite.png)
+
+## 13. Version 2 : connexion et rôles
+
+L'application demande maintenant de se connecter. Sans session, toute page renvoie vers `connexion.html` et l'API répond `401`. Trois comptes de démonstration sont créés au démarrage s'ils n'existent pas :
+
+| Identifiant | Nom | Rôle | Mot de passe |
+| --- | --- | --- | --- |
+| `mae` | Maé | admin | `123456` |
+| `andrea` | Andrea | auditeur | `123456` |
+| `robinson` | Robinson | auditeur | `123456` |
+
+> ⚠️ **Mots de passe de démonstration uniquement.** `123456` est public (il est écrit ici) : chacun doit le changer dès la première connexion avec l'icône 🔑 de l'en-tête, et jamais l'utiliser en production. Derrière HTTPS, mettre `COOKIE_SECURE=true` dans `.env`.
+
+- **Rôles** : `admin` peut tout faire, y compris supprimer un audit ; `auditeur` lit et modifie les risques, plans d'action, audits et preuves ; `lecteur` ne fait que consulter (toute écriture renvoie `403`).
+- **Mots de passe** : jamais stockés en clair. Ils sont hachés avec `crypto.scrypt` (intégré à Node.js, aucune dépendance ajoutée) et un sel différent par compte ; la vérification se fait en temps constant.
+- **Session** : un jeton aléatoire gardé dans un cookie `HttpOnly` et `SameSite=Lax`, enregistré dans la table `sessions` et valable 8 heures. Le bouton de déconnexion le supprime.
+- **Identifiant** : la casse et les accents ne comptent pas (« Maé », « MAE » et « mae » marchent).
+- **Traçabilité** : le nom de l'utilisateur connecté est prérempli comme auditeur d'un nouvel audit et signe les preuves (commentaires et pièces jointes) qu'il ajoute.
+- **API** : `POST /api/connexion`, `POST /api/deconnexion`, `GET /api/moi`, `PUT /api/moi/mot-de-passe` (8 caractères minimum).
+
+![Page de connexion](assets/capture-connexion.png)

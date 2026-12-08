@@ -158,6 +158,7 @@ code {
 input[type="text"],
 input[type="search"],
 input[type="date"],
+input[type="password"],
 select,
 textarea {
   width: 100%;
@@ -3038,4 +3039,101 @@ input[type="date"] {
   .panneau--conformite {
     break-inside: avoid;
   }
+}
+
+/* ============================================================
+   v2 : connexion et rôles
+   ============================================================ */
+
+/* Utilisateur connecté, dans l'en-tête */
+.utilisateur {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 6px;
+  border: 1px solid var(--bordure);
+  border-radius: 999px;
+  background: var(--survol);
+}
+
+.utilisateur[hidden] {
+  display: none;
+}
+
+.utilisateur__avatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-weight: 700;
+  color: var(--fond);
+  background: var(--accent);
+}
+
+.utilisateur__texte {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  margin-right: 2px;
+}
+
+.utilisateur__nom {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--encre);
+}
+
+.utilisateur__role {
+  font-size: 0.74rem;
+  color: var(--texte-doux);
+}
+
+/* Boutons masqués selon le rôle (le serveur refuse de toute façon : 403) */
+body:not(.role-admin) .admin-seulement,
+body.role-lecteur #bouton-nouveau,
+body.role-lecteur #bouton-audit,
+body.role-lecteur .panneau--liste tbody .bouton-icone {
+  display: none;
+}
+
+/* Page de connexion */
+.page-connexion {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 24px;
+}
+
+.connexion-carte {
+  width: min(400px, 100%);
+  padding: 32px 30px 30px;
+  background: var(--panneau);
+  border: 1px solid var(--bordure-forte);
+  border-radius: var(--rayon);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(14px);
+}
+
+.marque--centree {
+  justify-content: center;
+  margin-bottom: 26px;
+}
+
+.connexion-carte .panneau__titre {
+  margin-bottom: 18px;
+}
+
+.bouton--large {
+  width: 100%;
+  justify-content: center;
+  margin-top: 6px;
+  padding-top: 11px;
+  padding-bottom: 11px;
+}
+
+/* Les champs du mot de passe restent alignés à gauche dans la fenêtre centrée */
+#fenetre-mot-de-passe .champ,
+#fenetre-mot-de-passe .message {
+  text-align: left;
 }

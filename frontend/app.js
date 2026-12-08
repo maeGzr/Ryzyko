@@ -241,6 +241,12 @@ async function appelerAPI(chemin, options) {
   }
   afficherConnexion(true);
 
+  // v2 : session expirée ou absente -> retour à la page de connexion.
+  if (reponse.status === 401) {
+    allerALaConnexion();
+    throw new Error('Votre session a expiré. Reconnectez-vous.');
+  }
+
   if (!reponse.ok) {
     throw new Error(await lireMessageErreur(reponse));
   }

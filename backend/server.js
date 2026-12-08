@@ -5,6 +5,7 @@ const express = require('express');
 const db = require('./db');
 const routesAudits = require('./audits');
 const routesActions = require('./actions');
+const auth = require('./auth');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -24,6 +25,13 @@ function estDateValide(texte) {
 }
 
 app.use(express.json());
+
+// v2 : connexion. Les routes /api/connexion, /api/deconnexion et /api/moi sont
+// publiques ; tout le reste de l'API exige une session (voir auth.js).
+app.use('/api', auth.router);
+app.use('/api', auth.protegerApi);
+// Les pages HTML renvoient vers /connexion.html sans session.
+app.use(auth.protegerPages);
 
 // Le frontend est servi par Express : même origine, donc pas de CORS
 app.use(express.static(path.join(__dirname, '..', 'frontend')));

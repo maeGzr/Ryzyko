@@ -214,6 +214,11 @@ async function demarrer() {
   }
   try {
     const reponse = await fetch(`/api/audits/${id}/rapport`);
+    // v2 : sans session, retour à la page de connexion.
+    if (reponse.status === 401) {
+      location.href = `/connexion.html?retour=${encodeURIComponent(location.pathname + location.search)}`;
+      return;
+    }
     const donnees = await reponse.json();
     if (!reponse.ok) throw new Error(donnees.erreur || `Erreur ${reponse.status}`);
     construire(donnees);

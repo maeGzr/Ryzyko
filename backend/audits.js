@@ -27,6 +27,7 @@ const express = require('express');
 const db = require('./db');
 const { REFERENTIELS, STATUTS_CONTROLE, controlesDe, migrerReponses, trouverControle } = require('./referentiels');
 const { delaiTraitement, dansNJours } = require('./delais');
+const { exigerAdmin } = require('./auth');
 
 const router = express.Router();
 
@@ -373,7 +374,7 @@ router.post('/audits', (req, res) => {
          VALUES (@entreprise, @referentiel, @date_audit, @auditeur, @reponses, @score, @observations)`
       )
       .run(donnees);
-    enregistrerCommentaires(info.lastInsertRowid, req.body.commentaires, donnees.auditeur);
+    enregistrerCommentaires(info.lastInsertRowid, req.body.commentaires, req.utilisateur?.nom ?? donnees.auditeur);
     const risques = req.body.creer_risques === false ? null : synchroniserRisques(info.lastInsertRowid, donnees);
     return { ...lireAudit(info.lastInsertRowid), risques };
   });
@@ -393,14 +394,15 @@ router.put('/audits/:id', (req, res) => {
          auditeur = @auditeur, reponses = @reponses, score = @score, observations = @observations
        WHERE id = @id`
     ).run({ ...donnees, id: req.params.id });
-    enregistrerCommentaires(Number(req.params.id), req.body.commentaires, donnees.auditeur);
+    enregistrerCommentaires(Number(req.params.id), req.body.commentaires, req.utilisateur?.nom ?? donnees.auditeur);
     const risques = req.body.creer_risques === false ? null : synchroniserRisques(req.params.id, donnees);
     return { ...lireAudit(req.params.id), risques };
   });
   res.status(200).json(enregistrer());
 });
 
-router.delete('/audits/:id', (req, res) => {
+// v2 connexion : seul un administrateur peut supprimer un audit.
+router.delete('/audits/:id', exigerAdmin, (req, res) => {
   const info = db.prepare('DELETE FROM audits WHERE id = ?').run(req.params.id);
   if (info.changes === 0) return res.status(404).json({ erreur: 'Audit introuvable.' });
   // Les risques créés par cet audit restent au registre ; seul le lien disparaît.
@@ -450,10 +452,10 @@ router.put(
     if (preuve) {
       supprimerFichier(preuve.fichier_chemin);
       db.prepare("UPDATE preuves SET fichier_nom = ?, fichier_chemin = ?, auditeur = ?, date_maj = datetime('now') WHERE id = ?")
-        .run(nom, chemin, audit.auditeur, preuve.id);
+        .run(nom, chemin, req.utilisateur?.nom ?? audit.auditeur, preuve.id);
     } else {
       db.prepare('INSERT INTO preuves (audit_id, controle_id, fichier_nom, fichier_chemin, auditeur) VALUES (?, ?, ?, ?, ?)')
-        .run(audit.id, req.params.controle, nom, chemin, audit.auditeur);
+        .run(audit.id, req.params.controle, nom, chemin, req.utilisateur?.nom ?? audit.auditeur);
     }
     res.status(200).json(lirePreuves(audit.id)[req.params.controle]);
   }

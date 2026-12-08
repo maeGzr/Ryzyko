@@ -12,6 +12,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap">
   <link rel="stylesheet" href="style.css">
+  <!-- v2 : utilisateur connecté et déconnexion. Chargé en premier : app.js s'en sert. -->
+  <script src="session.js" defer></script>
   <script src="app.js" defer></script>
   <!-- v2 : audits NIS2 / ISO 27001. Chargé après app.js, dont il réutilise les fonctions. -->
   <script src="audits.js" defer></script>
@@ -47,6 +49,20 @@
         <span class="connexion" id="connexion" title="État de la connexion à l'API">
           <span class="connexion__point"></span><span id="connexion-texte">Connexion…</span>
         </span>
+        <!-- v2 : utilisateur connecté. Rempli par session.js. -->
+        <div class="utilisateur" id="utilisateur" hidden>
+          <span class="utilisateur__avatar" id="utilisateur-initiale" aria-hidden="true"></span>
+          <span class="utilisateur__texte">
+            <span class="utilisateur__nom" id="utilisateur-nom"></span>
+            <span class="utilisateur__role" id="utilisateur-role"></span>
+          </span>
+          <button type="button" class="bouton-icone" id="bouton-mot-de-passe" title="Changer mon mot de passe" aria-label="Changer mon mot de passe">
+            <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-3 3 3 3m-6 0 2 2"/></svg>
+          </button>
+          <button type="button" class="bouton-icone" id="bouton-deconnexion" title="Se déconnecter" aria-label="Se déconnecter">
+            <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>
+          </button>
+        </div>
         <button type="button" class="bouton bouton--secondaire" id="bouton-exporter" title="Télécharger la liste affichée au format CSV (Excel)">
           <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14"/></svg>
           Exporter
@@ -456,6 +472,31 @@
       <div class="boutons">
         <button type="submit" value="annuler" class="bouton bouton--secondaire" autofocus>Annuler</button>
         <button type="submit" value="confirmer" class="bouton bouton--destructif">Supprimer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===================== v2 : changement de mot de passe ===================== -->
+  <dialog class="fenetre fenetre--confirmation" id="fenetre-mot-de-passe" aria-labelledby="titre-mot-de-passe">
+    <form class="fenetre__corps" id="formulaire-mot-de-passe" novalidate>
+      <h2 class="panneau__titre" id="titre-mot-de-passe">Changer mon mot de passe</h2>
+      <p class="fenetre__texte">Au moins 8 caractères. Vos autres sessions ouvertes seront fermées.</p>
+      <div class="message message--erreur" id="message-mot-de-passe" hidden></div>
+      <div class="champ">
+        <label for="mdp-actuel">Mot de passe actuel</label>
+        <input type="password" id="mdp-actuel" name="actuel" autocomplete="current-password" required>
+      </div>
+      <div class="champ">
+        <label for="mdp-nouveau">Nouveau mot de passe</label>
+        <input type="password" id="mdp-nouveau" name="nouveau" autocomplete="new-password" minlength="8" required>
+      </div>
+      <div class="champ">
+        <label for="mdp-confirmation">Confirmer le nouveau mot de passe</label>
+        <input type="password" id="mdp-confirmation" name="confirmation" autocomplete="new-password" minlength="8" required>
+      </div>
+      <div class="boutons">
+        <button type="button" class="bouton bouton--secondaire" id="bouton-mdp-annuler">Annuler</button>
+        <button type="submit" class="bouton bouton--primaire">Enregistrer</button>
       </div>
     </form>
   </dialog>
