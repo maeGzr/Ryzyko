@@ -228,6 +228,11 @@
           <option>Accepté</option>
           <option value="retard">Échéance dépassée</option>
         </select>
+        <select id="filtre-origine" aria-label="Filtrer par origine">
+          <option value="">Toutes les origines</option>
+          <option value="audit">Écarts d'audit</option>
+          <option value="manuel">Saisis à la main</option>
+        </select>
         <select id="tri" aria-label="Trier la liste">
           <option value="criticite-desc">Criticité décroissante</option>
           <option value="criticite-asc">Criticité croissante</option>
@@ -438,6 +443,15 @@
       </div>
 
       <div class="grille-controles" id="grille-controles"></div>
+
+      <!-- Les contrôles non conformes ou partiels deviennent des risques du registre -->
+      <label class="option-risques">
+        <input type="checkbox" id="audit-creer-risques" checked>
+        <span>
+          <strong>Ajouter les écarts au registre des risques</strong>
+          <span class="panneau__info" id="audit-ecarts">Non conforme : probabilité 4 × impact 4 (élevé) · Partiel : 3 × 3 (moyen). Pas de doublon si l'audit est refait.</span>
+        </span>
+      </label>
 
       <div class="champ">
         <label for="audit-observations">Observations</label>

@@ -2208,18 +2208,132 @@ input[type="date"] {
   margin-bottom: 4px;
 }
 
-.groupe-controles .panneau__sous-titre {
+/* Barre d'outils de la grille : filtre « à faire » et repli des sections */
+.grille-controles__outils {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-top: 18px;
+  gap: 6px 12px;
+  margin: 8px 0 6px;
 }
 
-.groupe-controles__nb {
-  padding: 0 7px;
-  font-size: 0.72rem;
+.grille-controles__option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  font-size: 0.85rem;
+  color: var(--texte);
+  cursor: pointer;
+}
+
+.grille-controles__option input {
+  accent-color: var(--accent);
+}
+
+/* Mode « à faire » : les contrôles déjà évalués sont masqués */
+.grille-controles--a-faire .controle:has(input:checked) {
+  display: none;
+}
+
+/* Une section = un bloc repliable */
+.groupe-controles {
+  margin-top: 10px;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-petit);
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.groupe-controles__titre {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--texte);
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.groupe-controles__titre::-webkit-details-marker {
+  display: none;
+}
+
+/* Flèche ▸ qui tourne quand la section est ouverte */
+.groupe-controles__titre::before {
+  content: "▸";
+  color: var(--texte-doux);
+  transition: transform 0.15s;
+}
+
+.groupe-controles[open] > .groupe-controles__titre::before {
+  transform: rotate(90deg);
+}
+
+.groupe-controles__nom {
+  flex: 1;
+}
+
+.groupe-controles__avancement {
+  padding: 1px 9px;
+  font-size: 0.75rem;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  color: var(--texte-doux);
   border-radius: 99px;
   background: rgba(255, 255, 255, 0.06);
+}
+
+.groupe-controles__avancement--complet {
+  color: var(--vert-texte);
+  background: var(--vert-fond);
+}
+
+.groupe-controles[open] {
+  padding-bottom: 6px;
+}
+
+.groupe-controles .controle {
+  margin: 0 6px;
+}
+
+.groupe-controles__raccourcis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin: 0 16px 6px;
+  font-size: 0.78rem;
+  color: var(--texte-doux);
+}
+
+.groupe-controles__raccourcis span {
+  margin-right: 4px;
+}
+
+.reponse-rapide {
+  min-width: 40px;
+  height: 24px;
+  padding: 0 6px;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--texte-doux);
+  background: transparent;
+  border: 1px dashed var(--bordure-forte);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.reponse-rapide:hover {
+  color: var(--encre);
+  border-style: solid;
 }
 
 .controle {
@@ -2400,4 +2514,36 @@ input[type="date"] {
     grid-column: 3;
     justify-self: start;
   }
+}
+
+
+/* 13. v2 : risques créés par les audits ------------------------------------ */
+
+.categorie--audit {
+  color: var(--accent-fort);
+  background: var(--accent-fond);
+  border-color: rgba(110, 168, 255, 0.35);
+}
+
+.option-risques {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 16px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--bordure-forte);
+  border-radius: var(--rayon-petit);
+  background: var(--accent-fond);
+  cursor: pointer;
+}
+
+.option-risques input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+
+.option-risques strong {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--encre);
 }

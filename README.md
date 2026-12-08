@@ -52,7 +52,7 @@ Ouvrir ensuite **http://localhost:3000** dans un navigateur.
 ```
 ryzyko/
 ├── assets/      logo.png, captures d'écran (liste, formulaire, audits)
-├── backend/     server.js, db.js, audits.js, referentiels.js, package.json, .env.example
+├── backend/     server.js, db.js, audits.js, referentiels.js, delais.js, package.json, .env.example
 ├── frontend/    index.html, style.css, app.js, audits.js
 ├── .gitignore   node_modules/, .env, *.db
 └── README.md
@@ -79,6 +79,7 @@ ryzyko/
 | `statut` | TEXT | Identifié, En traitement, Maîtrisé ou Accepté |
 | `mesure` | TEXT | Facultatif (mesure de traitement) |
 | `echeance` | TEXT | Échéance de traitement (AAAA-MM-JJ), calculée selon la criticité si elle n'est pas fournie (v2) |
+| `audit_id`, `origine` | INTEGER, TEXT | Remplis quand le risque vient d'un écart d'audit (v2, voir section 8) |
 | `date_creation` | TEXT | Automatique |
 
 ### Communication front ↔ API
@@ -190,10 +191,12 @@ Le bouton **Audit** (en haut à droite) permet d'auditer une entreprise selon l'
 
 | Référentiel | Ce que contient la grille |
 |---|---|
-| **NIS2** (directive (UE) 2022/2555) | Gouvernance (art. 20), les 10 mesures minimales de l'art. 21.2 a à j, notification des incidents (art. 23) : 15 contrôles |
-| **ISO/IEC 27001:2022** | Clauses 4 à 10 du système de management (SMSI) et une sélection de mesures de l'annexe A (5.x à 8.x) : 29 contrôles |
+| **NIS2** (directive (UE) 2022/2555) | Enregistrement (art. 3.4), gouvernance (art. 20), principes de l'art. 21.1, chaque point de l'art. 21.2 a à j détaillé, art. 21.3 et 21.4, certification (art. 24), notification des incidents (art. 23.1, 23.2, 23.4 a à e), supervision (art. 32 et 33) : **40 contrôles** en 11 sections |
+| **ISO/IEC 27001:2022** | Clauses 4.1 à 10.2 du système de management (SMSI, 25 exigences) et **les 93 mesures de l'annexe A** : organisationnelles (5.1 à 5.37), humaines (6.1 à 6.8), physiques (7.1 à 7.14), technologiques (8.1 à 8.34) : **118 contrôles** en 11 sections |
 
-La grille ISO ne reprend pas les 93 mesures de l'annexe A : elle sert à un audit de première approche, pas à une certification.
+Les intitulés sont des reformulations courtes en français pour guider l'audit : ils ne remplacent pas le texte officiel de la norme ou de la directive.
+
+Pour rester lisible, chaque section est **repliable** et affiche son avancement et sa note (ex. « 8 / 8 · 100 % »). On peut masquer les contrôles déjà évalués et donner la même réponse à toute une section (ex. N/A pour les mesures physiques d'une entreprise sans locaux).
 
 - **Daté** : chaque audit a une date (jamais dans le futur).
 - **Noté** : chaque contrôle est *conforme* (1 point), *partiel* (0,5), *non conforme* (0) ou *non applicable* (pas compté). Note = points ÷ contrôles applicables × 100. Conforme dès 80 %, partiellement conforme de 50 à 79 %, non conforme en dessous.
@@ -249,3 +252,26 @@ Chaque risque reçoit une **échéance de traitement** qui dépend de sa critici
 ![Alertes d'échéance](assets/capture-echeances.png)
 
 ![Liste triée par échéance](assets/capture-echeances-liste.png)
+
+---
+
+## 8. Version 2 : les écarts d'audit deviennent des risques
+
+Quand un audit est enregistré, chaque contrôle **non conforme** ou **partiel** devient un risque du registre, et apparaît donc dans la **matrice** :
+
+| Réponse au contrôle | Probabilité × impact | Criticité | Échéance |
+|---|---|---|---|
+| Non conforme | 4 × 4 | 16, élevée | 30 jours |
+| Partiel | 3 × 3 | 9, moyenne | 90 jours |
+
+- Le risque reprend l'entreprise, la référence et l'intitulé du contrôle (ex. « Transports Martin · A.8.13 Sauvegarde des informations »), la catégorie de sa section (Juridique, Humain ou Technique) et une mesure « Mettre en conformité : … ». Il porte la pastille **Audit NIS2** ou **Audit ISO 27001** dans la liste, et un filtre « Écarts d'audit / Saisis à la main » permet de les isoler.
+- **Pas de doublon** : la colonne `origine` (entreprise, référentiel, contrôle) retrouve le risque déjà créé quand on refait l'audit. Si l'écart persiste, le risque existant est simplement rattaché au nouvel audit ; s'il avait été marqué Maîtrisé, il est **rouvert** avec une nouvelle échéance ; si le contrôle est devenu **conforme**, le risque passe en **Maîtrisé**.
+- Seul le dernier audit d'une entreprise pour un référentiel modifie le registre : corriger un vieil audit ne rouvre rien.
+- La case « Ajouter les écarts au registre des risques » (cochée par défaut) permet de ne pas toucher au registre. Supprimer un audit garde ses risques.
+- Les audits faits avec la première grille (plus courte) gardent leur note ; à la réouverture, leurs réponses sont reprises et il reste les nouveaux contrôles à évaluer.
+
+Nouvelles colonnes de la table `risques` : `audit_id` (dernier audit qui a relevé l'écart) et `origine`. La réponse de `POST` et `PUT /api/audits` contient un bilan `risques` : `{ crees, rouverts, maitrises, suivis }`.
+
+![Matrice avec les écarts d'audit](assets/capture-ecarts-matrice.png)
+
+![Risques créés par les audits](assets/capture-ecarts-risques.png)
