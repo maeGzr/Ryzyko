@@ -5,6 +5,7 @@ const express = require('express');
 const db = require('./db');
 const routesAudits = require('./audits');
 const routesActions = require('./actions');
+const auth = require('./auth');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -24,6 +25,15 @@ function estDateValide(texte) {
 }
 
 app.use(express.json());
+
+// v2 : connexion. Les routes /api/connexion, /api/deconnexion et /api/moi sont
+// publiques ; tout le reste de l'API exige une session (voir auth.js).
+app.use('/api', auth.router);
+app.use('/api', auth.protegerApi);
+// Gestion des comptes, réservée aux administrateurs.
+app.use('/api', auth.routesComptes);
+// Les pages HTML renvoient vers /connexion.html sans session.
+app.use(auth.protegerPages);
 
 // Le frontend est servi par Express : même origine, donc pas de CORS
 app.use(express.static(path.join(__dirname, '..', 'frontend')));
@@ -96,13 +106,15 @@ function valider(body) {
 
 // GET /api/risques : liste
 app.get('/api/risques', (req, res) => {
-  res.status(200).json(db.prepare(SELECT + ' ORDER BY r.id').all());
+  // v2 : un compte client ne voit que les risques de son entreprise.
+  const risques = db.prepare(SELECT + ' ORDER BY r.id').all();
+  res.status(200).json(risques.filter((r) => auth.peutVoirRisque(req, r)));
 });
 
 // GET /api/risques/:id : un risque
 app.get('/api/risques/:id', (req, res) => {
   const risque = db.prepare(SELECT + ' WHERE r.id = ?').get(req.params.id);
-  if (!risque) return res.status(404).json({ erreur: 'Risque introuvable.' });
+  if (!risque || !auth.peutVoirRisque(req, risque)) return res.status(404).json({ erreur: 'Risque introuvable.' });
   res.status(200).json(risque);
 });
 

@@ -12,12 +12,16 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap">
   <link rel="stylesheet" href="style.css">
+  <!-- v2 : utilisateur connecté et déconnexion. Chargé en premier : app.js s'en sert. -->
+  <script src="session.js" defer></script>
   <script src="app.js" defer></script>
   <!-- v2 : audits NIS2 / ISO 27001. Chargé après app.js, dont il réutilise les fonctions. -->
   <script src="audits.js" defer></script>
   <!-- v2 : plans d'action des risques et tableau de bord de conformité -->
   <script src="plans.js" defer></script>
   <script src="tableau-de-bord.js" defer></script>
+  <!-- v2 : gestion des comptes (administrateurs) -->
+  <script src="comptes.js" defer></script>
 </head>
 <body>
 
@@ -47,6 +51,23 @@
         <span class="connexion" id="connexion" title="État de la connexion à l'API">
           <span class="connexion__point"></span><span id="connexion-texte">Connexion…</span>
         </span>
+        <!-- v2 : utilisateur connecté. Rempli par session.js. -->
+        <div class="utilisateur" id="utilisateur" hidden>
+          <span class="utilisateur__avatar" id="utilisateur-initiale" aria-hidden="true"></span>
+          <span class="utilisateur__texte">
+            <span class="utilisateur__nom" id="utilisateur-nom"></span>
+            <span class="utilisateur__role" id="utilisateur-role"></span>
+          </span>
+          <button type="button" class="bouton-icone admin-seulement" id="bouton-comptes" title="Gérer les comptes" aria-label="Gérer les comptes">
+            <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6"/></svg>
+          </button>
+          <button type="button" class="bouton-icone" id="bouton-mot-de-passe" title="Changer mon mot de passe" aria-label="Changer mon mot de passe">
+            <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-3 3 3 3m-6 0 2 2"/></svg>
+          </button>
+          <button type="button" class="bouton-icone" id="bouton-deconnexion" title="Se déconnecter" aria-label="Se déconnecter">
+            <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>
+          </button>
+        </div>
         <button type="button" class="bouton bouton--secondaire" id="bouton-exporter" title="Télécharger la liste affichée au format CSV (Excel)">
           <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14"/></svg>
           Exporter
@@ -458,6 +479,94 @@
         <button type="submit" value="confirmer" class="bouton bouton--destructif">Supprimer</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- ===================== v2 : changement de mot de passe ===================== -->
+  <dialog class="fenetre fenetre--confirmation" id="fenetre-mot-de-passe" aria-labelledby="titre-mot-de-passe">
+    <form class="fenetre__corps" id="formulaire-mot-de-passe" novalidate>
+      <h2 class="panneau__titre" id="titre-mot-de-passe">Changer mon mot de passe</h2>
+      <p class="fenetre__texte">Au moins 8 caractères. Vos autres sessions ouvertes seront fermées.</p>
+      <div class="message message--erreur" id="message-mot-de-passe" hidden></div>
+      <div class="champ">
+        <label for="mdp-actuel">Mot de passe actuel</label>
+        <input type="password" id="mdp-actuel" name="actuel" autocomplete="current-password" required>
+      </div>
+      <div class="champ">
+        <label for="mdp-nouveau">Nouveau mot de passe</label>
+        <input type="password" id="mdp-nouveau" name="nouveau" autocomplete="new-password" minlength="8" required>
+      </div>
+      <div class="champ">
+        <label for="mdp-confirmation">Confirmer le nouveau mot de passe</label>
+        <input type="password" id="mdp-confirmation" name="confirmation" autocomplete="new-password" minlength="8" required>
+      </div>
+      <div class="boutons">
+        <button type="button" class="bouton bouton--secondaire" id="bouton-mdp-annuler">Annuler</button>
+        <button type="submit" class="bouton bouton--primaire">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===================== v2 : gestion des comptes (admin) ===================== -->
+  <dialog class="fenetre fenetre--comptes" id="fenetre-comptes" aria-labelledby="titre-comptes">
+    <div class="fenetre__entete">
+      <div>
+        <h2 class="panneau__titre" id="titre-comptes">Comptes</h2>
+        <p class="panneau__info">Admins, auditeurs et clients des entreprises auditées. Les mots de passe sont hachés : personne ne peut les relire.</p>
+      </div>
+      <button type="button" class="bouton-icone" id="comptes-fermer" aria-label="Fermer">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="fenetre__corps">
+      <!-- Mots de passe provisoires : affichés une seule fois -->
+      <div class="comptes__provisoires" id="comptes-provisoires" role="status" hidden></div>
+
+      <div class="tableau-conteneur">
+        <table class="tableau tableau--comptes">
+          <thead>
+            <tr><th scope="col">Nom</th><th scope="col">Identifiant</th><th scope="col">Rôle</th><th scope="col">Entreprise</th><th scope="col" aria-label="Actions"></th></tr>
+          </thead>
+          <tbody id="comptes-corps"></tbody>
+        </table>
+      </div>
+
+      <form class="comptes__formulaire" id="formulaire-compte" novalidate>
+        <h3 class="panneau__sous-titre" id="titre-formulaire-compte">Nouveau compte</h3>
+        <div class="message message--erreur" id="message-compte" hidden></div>
+        <div class="grille-2">
+          <div class="champ">
+            <label for="compte-nom">Nom affiché <span class="obligatoire">*</span></label>
+            <input type="text" id="compte-nom" name="nom" maxlength="80" required>
+          </div>
+          <div class="champ">
+            <label for="compte-identifiant">Identifiant <span class="obligatoire">*</span></label>
+            <input type="text" id="compte-identifiant" name="identifiant" maxlength="40" autocapitalize="none" spellcheck="false" required>
+          </div>
+          <div class="champ">
+            <label for="compte-role">Rôle</label>
+            <select id="compte-role" name="role">
+              <option value="auditeur">Auditeur</option>
+              <option value="admin">Admin</option>
+              <option value="client">Client (une entreprise)</option>
+            </select>
+          </div>
+          <div class="champ" id="champ-compte-entreprise" hidden>
+            <label for="compte-entreprise">Entreprise <span class="obligatoire">*</span></label>
+            <input type="text" id="compte-entreprise" name="entreprise" list="comptes-entreprises" maxlength="120">
+            <datalist id="comptes-entreprises"></datalist>
+          </div>
+          <div class="champ" id="champ-compte-mdp">
+            <label for="compte-mdp">Mot de passe</label>
+            <input type="password" id="compte-mdp" name="mot_de_passe" autocomplete="new-password" minlength="8" placeholder="Vide = mot de passe provisoire">
+          </div>
+        </div>
+        <div class="boutons">
+          <button type="button" class="bouton bouton--fantome" id="comptes-clients">Créer les comptes clients manquants</button>
+          <button type="button" class="bouton bouton--secondaire" id="compte-annuler" hidden>Annuler</button>
+          <button type="submit" class="bouton bouton--primaire" id="compte-enregistrer">Créer le compte</button>
+        </div>
+      </form>
+    </div>
   </dialog>
 
   <!-- ===================== v2 : fenêtre d'audit ===================== -->

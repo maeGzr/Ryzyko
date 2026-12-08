@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0a0f1c">
+  <title>Ryzyko – Connexion</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a0f1c'/%3E%3Cpath d='M7 22a9 9 0 0 1 18 0' fill='none' stroke='%236ea8ff' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M16 22l5-7' stroke='%23ff5c57' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <!-- v2 : page de connexion, la seule page accessible sans session -->
+  <script src="connexion.js" defer></script>
+</head>
+<body class="page-connexion">
+  <main class="connexion-carte">
+    <div class="marque marque--centree">
+      <img class="marque__logo" src="/assets/logo.png" alt="Logo Ryzyko" width="52" height="52">
+      <div>
+        <h1 class="marque__nom">Ryzyko</h1>
+        <p class="marque__slogan">Registre des risques de l'entreprise</p>
+      </div>
+    </div>
+
+    <form id="formulaire-connexion" novalidate>
+      <h2 class="panneau__titre">Connexion</h2>
+      <div class="message message--erreur" id="message-connexion" role="alert" hidden></div>
+      <div class="champ">
+        <label for="identifiant">Identifiant</label>
+        <input type="text" id="identifiant" name="identifiant" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+      </div>
+      <div class="champ">
+        <label for="mot-de-passe">Mot de passe</label>
+        <input type="password" id="mot-de-passe" name="mot_de_passe" autocomplete="current-password" required>
+      </div>
+      <button type="submit" class="bouton bouton--primaire bouton--large" id="bouton-connexion">Se connecter</button>
+    </form>
+  </main>
+</body>
+</html>

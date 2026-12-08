@@ -38,7 +38,7 @@ npm install
 npm start
 ```
 
-Ouvrir ensuite **http://localhost:3000** dans un navigateur.
+Ouvrir ensuite **http://localhost:3000** dans un navigateur, puis se connecter avec un des comptes de démonstration (voir [section 13](#13-version-2--connexion-rôles-et-comptes)) : par exemple `mae` / `123456`.
 
 - Le fichier de base `backend/ryzyko.db` est créé automatiquement au premier démarrage.
 - Les données sont conservées après un arrêt (`Ctrl + C`) et une relance du serveur.
@@ -52,10 +52,10 @@ Ouvrir ensuite **http://localhost:3000** dans un navigateur.
 ```
 ryzyko/
 ├── assets/      logo.png, captures d'écran (liste, formulaire, audits)
-├── backend/     server.js, db.js, audits.js, actions.js, referentiels.js, delais.js, package.json, .env.example
+├── backend/     server.js, db.js, auth.js, audits.js, actions.js, referentiels.js, delais.js, package.json, .env.example
 │                uploads/ (pièces jointes des audits, créé au besoin, ignoré par Git)
-├── frontend/    index.html, style.css, app.js, audits.js, plans.js, tableau-de-bord.js,
-│                rapport.html, rapport.css, rapport.js
+├── frontend/    index.html, style.css, session.js, app.js, audits.js, plans.js, tableau-de-bord.js, comptes.js,
+│                connexion.html, connexion.js, rapport.html, rapport.css, rapport.js
 ├── .gitignore   node_modules/, .env, *.db, backend/uploads/
 └── README.md
 ```
@@ -333,3 +333,41 @@ Au-dessus des audits, un tableau de bord résume la conformité :
 Survoler un point ou une barre affiche le détail ; un clic ouvre l'audit. Les graphiques sont dessinés en SVG, sans librairie ; chaque entreprise garde la même couleur d'un graphique à l'autre, et la palette a été vérifiée pour les personnes daltoniennes.
 
 ![Tableau de bord de conformité](assets/capture-tableau-conformite.png)
+
+## 13. Version 2 : connexion, rôles et comptes
+
+L'application demande maintenant de se connecter. Sans session, toute page renvoie vers `connexion.html` et l'API répond `401`. Les comptes de démonstration ci-dessous sont créés au démarrage s'ils n'existent pas, tous avec le mot de passe `123456` :
+
+| Identifiant | Nom | Rôle | Voit |
+| --- | --- | --- | --- |
+| `mae` | Maé | admin | tout, et gère les comptes |
+| `andrea` | Andrea | admin | tout, et gère les comptes |
+| `robinson` | Robinson | admin | tout, et gère les comptes |
+| `auditeur1`, `auditeur2` | Auditeur démo 1 et 2 | auditeur | tout, sans gérer les comptes |
+| `transports-martin` | Transports Martin | client | les audits et risques de Transports Martin |
+| `clinique-du-parc` | Clinique du Parc | client | les audits et risques de Clinique du Parc |
+| `boulangerie-dupont` | Boulangerie Dupont | client | les audits et risques de Boulangerie Dupont |
+
+> ⚠️ **Mots de passe de démonstration uniquement.** `123456` est public (il est écrit ici) : chacun doit le changer dès la première connexion avec l'icône clé de l'en-tête, et il ne faut jamais l'utiliser en production. Derrière HTTPS, mettre `COOKIE_SECURE=true` dans `.env`.
+
+**Rôles**
+
+- `admin` : tout, y compris supprimer un audit et gérer les comptes.
+- `auditeur` : lit et modifie les risques, plans d'action, audits et preuves.
+- `client` : un utilisateur d'une entreprise auditée. Il ne voit **que** les audits de son entreprise et les risques qui en viennent, en lecture seule. Le filtre est fait par le serveur : un audit d'une autre entreprise répond `404`, et toute écriture `403`.
+
+**Gestion des comptes** (icône « Comptes » de l'en-tête, admins uniquement) : créer un compte, changer son nom, son rôle ou son entreprise, réinitialiser son mot de passe, le supprimer. Le bouton **Créer les comptes clients manquants** crée un compte client pour chaque entreprise auditée qui n'en a pas encore. Quand aucun mot de passe n'est saisi, le serveur génère un **mot de passe provisoire** affiché une seule fois à l'admin. Un admin ne peut ni supprimer son propre compte ni se retirer le rôle admin : il reste toujours un admin.
+
+**Sécurité des mots de passe**
+
+- Jamais stockés en clair : ils sont hachés avec `crypto.scrypt` (intégré à Node.js, aucune dépendance ajoutée), avec un **sel aléatoire différent par compte** (format `scrypt:sel:empreinte`). Deux comptes qui ont le même mot de passe n'ont donc pas la même empreinte, et personne, même un admin, ne peut relire un mot de passe.
+- La vérification se fait en temps constant (`timingSafeEqual`), et une erreur de connexion attend 0,6 s pour ralentir les essais à la chaîne.
+- La session est un jeton aléatoire dans un cookie `HttpOnly` et `SameSite=Lax`, enregistré dans la table `sessions` et valable 8 heures. Changer ou réinitialiser un mot de passe ferme les autres sessions du compte.
+
+**Traçabilité** : le nom de l'utilisateur connecté est prérempli comme auditeur d'un nouvel audit et signe les preuves (commentaires et pièces jointes) qu'il ajoute.
+
+**API** : `POST /api/connexion`, `POST /api/deconnexion`, `GET /api/moi`, `PUT /api/moi/mot-de-passe`, et pour les admins `GET/POST /api/utilisateurs`, `PUT/DELETE /api/utilisateurs/:id`, `PUT /api/utilisateurs/:id/mot-de-passe`, `POST /api/utilisateurs/clients-manquants`.
+
+![Page de connexion](assets/capture-connexion.png)
+
+![Gestion des comptes](assets/capture-comptes.png)

@@ -27,6 +27,7 @@ const express = require('express');
 const db = require('./db');
 const { REFERENTIELS, STATUTS_CONTROLE, controlesDe, migrerReponses, trouverControle } = require('./referentiels');
 const { delaiTraitement, dansNJours } = require('./delais');
+const { exigerAdmin, peutVoirAudit } = require('./auth');
 
 const router = express.Router();
 
@@ -351,13 +352,14 @@ router.get('/referentiels', (req, res) => {
 
 router.get('/audits', (req, res) => {
   const derniers = idsDerniersAudits();
-  const audits = db.prepare('SELECT * FROM audits ORDER BY date_audit DESC, id DESC').all();
+  // v2 : un compte client ne voit que les audits de son entreprise.
+  const audits = db.prepare('SELECT * FROM audits ORDER BY date_audit DESC, id DESC').all().filter((a) => peutVoirAudit(req, a));
   res.status(200).json(audits.map((a) => enrichir(a, derniers, false)));
 });
 
 router.get('/audits/:id', (req, res) => {
   const audit = lireAudit(req.params.id);
-  if (!audit) return res.status(404).json({ erreur: 'Audit introuvable.' });
+  if (!audit || !peutVoirAudit(req, audit)) return res.status(404).json({ erreur: 'Audit introuvable.' });
   res.status(200).json(audit);
 });
 
@@ -373,7 +375,7 @@ router.post('/audits', (req, res) => {
          VALUES (@entreprise, @referentiel, @date_audit, @auditeur, @reponses, @score, @observations)`
       )
       .run(donnees);
-    enregistrerCommentaires(info.lastInsertRowid, req.body.commentaires, donnees.auditeur);
+    enregistrerCommentaires(info.lastInsertRowid, req.body.commentaires, req.utilisateur?.nom ?? donnees.auditeur);
     const risques = req.body.creer_risques === false ? null : synchroniserRisques(info.lastInsertRowid, donnees);
     return { ...lireAudit(info.lastInsertRowid), risques };
   });
@@ -393,14 +395,15 @@ router.put('/audits/:id', (req, res) => {
          auditeur = @auditeur, reponses = @reponses, score = @score, observations = @observations
        WHERE id = @id`
     ).run({ ...donnees, id: req.params.id });
-    enregistrerCommentaires(Number(req.params.id), req.body.commentaires, donnees.auditeur);
+    enregistrerCommentaires(Number(req.params.id), req.body.commentaires, req.utilisateur?.nom ?? donnees.auditeur);
     const risques = req.body.creer_risques === false ? null : synchroniserRisques(req.params.id, donnees);
     return { ...lireAudit(req.params.id), risques };
   });
   res.status(200).json(enregistrer());
 });
 
-router.delete('/audits/:id', (req, res) => {
+// v2 connexion : seul un administrateur peut supprimer un audit.
+router.delete('/audits/:id', exigerAdmin, (req, res) => {
   const info = db.prepare('DELETE FROM audits WHERE id = ?').run(req.params.id);
   if (info.changes === 0) return res.status(404).json({ erreur: 'Audit introuvable.' });
   // Les risques créés par cet audit restent au registre ; seul le lien disparaît.
@@ -450,10 +453,10 @@ router.put(
     if (preuve) {
       supprimerFichier(preuve.fichier_chemin);
       db.prepare("UPDATE preuves SET fichier_nom = ?, fichier_chemin = ?, auditeur = ?, date_maj = datetime('now') WHERE id = ?")
-        .run(nom, chemin, audit.auditeur, preuve.id);
+        .run(nom, chemin, req.utilisateur?.nom ?? audit.auditeur, preuve.id);
     } else {
       db.prepare('INSERT INTO preuves (audit_id, controle_id, fichier_nom, fichier_chemin, auditeur) VALUES (?, ?, ?, ?, ?)')
-        .run(audit.id, req.params.controle, nom, chemin, audit.auditeur);
+        .run(audit.id, req.params.controle, nom, chemin, req.utilisateur?.nom ?? audit.auditeur);
     }
     res.status(200).json(lirePreuves(audit.id)[req.params.controle]);
   }
@@ -473,7 +476,8 @@ router.delete('/audits/:id/preuves/:controle/fichier', (req, res) => {
 
 router.get('/preuves/:id/fichier', (req, res) => {
   const preuve = db.prepare('SELECT * FROM preuves WHERE id = ?').get(req.params.id);
-  if (!preuve || !preuve.fichier_chemin) return res.status(404).json({ erreur: 'Pièce jointe introuvable.' });
+  const auditDeLaPreuve = preuve && db.prepare('SELECT entreprise FROM audits WHERE id = ?').get(preuve.audit_id);
+  if (!preuve || !preuve.fichier_chemin || !peutVoirAudit(req, auditDeLaPreuve)) return res.status(404).json({ erreur: 'Pièce jointe introuvable.' });
   // Toujours en téléchargement : un fichier HTML déposé ne s'ouvre jamais dans la page.
   res.download(path.join(DOSSIER_PREUVES, path.basename(preuve.fichier_chemin)), preuve.fichier_nom, (erreur) => {
     if (erreur && !res.headersSent) res.status(404).json({ erreur: 'Fichier absent du serveur.' });
@@ -485,7 +489,7 @@ router.get('/preuves/:id/fichier', (req, res) => {
 //   audit, notes par section, écarts (avec leurs preuves) et plan d'action des risques liés.
 router.get('/audits/:id/rapport', (req, res) => {
   const audit = lireAudit(req.params.id);
-  if (!audit) return res.status(404).json({ erreur: 'Audit introuvable.' });
+  if (!audit || !peutVoirAudit(req, audit)) return res.status(404).json({ erreur: 'Audit introuvable.' });
   const ref = REFERENTIELS.find((r) => r.code === audit.referentiel);
 
   const ecarts = [];

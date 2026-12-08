@@ -158,6 +158,7 @@ code {
 input[type="text"],
 input[type="search"],
 input[type="date"],
+input[type="password"],
 select,
 textarea {
   width: 100%;
@@ -3038,4 +3039,203 @@ input[type="date"] {
   .panneau--conformite {
     break-inside: avoid;
   }
+}
+
+/* ============================================================
+   v2 : connexion et rôles
+   ============================================================ */
+
+/* Utilisateur connecté, dans l'en-tête */
+.utilisateur {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 6px;
+  border: 1px solid var(--bordure);
+  border-radius: 999px;
+  background: var(--survol);
+}
+
+.utilisateur[hidden] {
+  display: none;
+}
+
+.utilisateur__avatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-weight: 700;
+  color: var(--fond);
+  background: var(--accent);
+}
+
+.utilisateur__texte {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  margin-right: 2px;
+}
+
+.utilisateur__nom {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--encre);
+}
+
+.utilisateur__role {
+  font-size: 0.74rem;
+  color: var(--texte-doux);
+}
+
+/* Boutons masqués selon le rôle (le serveur refuse de toute façon : 403).
+   Un client ne fait que consulter les audits et les risques de son entreprise. */
+body:not(.role-admin) .admin-seulement,
+body.role-client #bouton-nouveau,
+body.role-client #bouton-audit,
+body.role-client .cellule-actions .bouton-icone,
+body.role-client .panneau--audits tbody button.bouton-icone,
+body.role-client #rappels .bouton,
+body.role-client #bouton-enregistrer,
+body.role-client #audit-enregistrer,
+body.role-client #plan-ajout,
+body.role-client .plan-action .bouton-icone,
+body.role-client .ligne-message .bouton {
+  display: none;
+}
+
+body.role-client .frise__echeance {
+  pointer-events: none;
+}
+
+/* Gestion des comptes */
+.fenetre--comptes {
+  width: min(860px, calc(100vw - 24px));
+}
+
+.tableau--comptes td {
+  vertical-align: middle;
+}
+
+.comptes__identifiant {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.86rem;
+  color: var(--texte);
+}
+
+.comptes__moi {
+  color: var(--texte-doux);
+  font-size: 0.85rem;
+}
+
+.role {
+  display: inline-block;
+  padding: 2px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid var(--bordure-forte);
+}
+
+.role--admin {
+  color: var(--accent-fort);
+  background: var(--accent-fond);
+}
+
+.role--auditeur {
+  color: var(--vert-texte);
+  background: var(--vert-fond);
+}
+
+.role--client {
+  color: var(--orange-texte);
+  background: var(--orange-fond);
+}
+
+.comptes__formulaire {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--bordure);
+}
+
+.comptes__formulaire .panneau__sous-titre {
+  margin-bottom: 14px;
+}
+
+.comptes__formulaire .boutons > :first-child {
+  margin-right: auto;
+}
+
+.comptes__provisoires {
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  font-size: 0.92rem;
+  color: var(--encre);
+  background: var(--accent-fond);
+  border: 1px solid var(--bordure-forte);
+  border-radius: var(--rayon-petit);
+}
+
+.comptes__provisoires[hidden] {
+  display: none;
+}
+
+.comptes__provisoires ul {
+  margin: 8px 0;
+  padding-left: 18px;
+}
+
+.comptes__provisoires code {
+  padding: 1px 6px;
+  font-size: 0.95rem;
+  background: rgba(6, 10, 20, 0.6);
+  border-radius: 6px;
+  user-select: all;
+}
+
+.comptes__provisoires-aide {
+  font-size: 0.84rem;
+  color: var(--texte-doux);
+}
+
+/* Page de connexion */
+.page-connexion {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 24px;
+}
+
+.connexion-carte {
+  width: min(400px, 100%);
+  padding: 32px 30px 30px;
+  background: var(--panneau);
+  border: 1px solid var(--bordure-forte);
+  border-radius: var(--rayon);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(14px);
+}
+
+.marque--centree {
+  justify-content: center;
+  margin-bottom: 26px;
+}
+
+.connexion-carte .panneau__titre {
+  margin-bottom: 18px;
+}
+
+.bouton--large {
+  width: 100%;
+  justify-content: center;
+  margin-top: 6px;
+  padding-top: 11px;
+  padding-bottom: 11px;
+}
+
+/* Les champs du mot de passe restent alignés à gauche dans la fenêtre centrée */
+#fenetre-mot-de-passe .champ,
+#fenetre-mot-de-passe .message {
+  text-align: left;
 }
