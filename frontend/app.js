@@ -80,6 +80,7 @@ const champRecherche = $('recherche');
 const filtreCategorie = $('filtre-categorie');
 const filtreNiveau = $('filtre-niveau');
 const filtreStatut = $('filtre-statut');
+const filtreOrigine = $('filtre-origine');
 const selecteurTri = $('tri');
 const boutonReinitialiser = $('bouton-reinitialiser');
 const enTetesTri = document.querySelectorAll('.tableau th[data-tri]');
@@ -462,6 +463,13 @@ function creerLigne(risque) {
   const blocRisque = creerElement('div', 'risque', titre);
   const infos = creerElement('div', 'risque__infos');
   if (risque.categorie) infos.append(creerElement('span', 'categorie', risque.categorie));
+  // v2 : risque créé par un écart d'audit (NIS2 ou ISO 27001)
+  if (risque.origine) {
+    const referentiel = risque.origine.split('|')[1] === 'ISO27001' ? 'ISO 27001' : 'NIS2';
+    const pastille = creerElement('span', 'categorie categorie--audit', `Audit ${referentiel}`);
+    pastille.title = "Risque créé automatiquement à partir d'un écart d'audit";
+    infos.append(pastille);
+  }
   if (risque.description) {
     const description = creerElement('span', 'risque__description', risque.description);
     description.title = risque.description;
@@ -520,7 +528,8 @@ function creerCelluleActions(risque) {
 
 function filtresActifs() {
   return Boolean(
-    champRecherche.value.trim() || filtreCategorie.value || filtreNiveau.value || filtreStatut.value || celluleChoisie,
+    champRecherche.value.trim() || filtreCategorie.value || filtreNiveau.value || filtreStatut.value || filtreOrigine.value ||
+      celluleChoisie,
   );
 }
 
@@ -530,6 +539,8 @@ function filtrer(liste) {
 
   return liste.filter((risque) => {
     if (filtreCategorie.value && risque.categorie !== filtreCategorie.value) return false;
+    // v2 : risques créés par un audit (colonne origine remplie) ou saisis à la main
+    if (filtreOrigine.value && (filtreOrigine.value === 'audit') !== Boolean(risque.origine)) return false;
     if (filtreNiveau.value && niveauDe(criticiteDe(risque)) !== filtreNiveau.value) return false;
     if (filtreStatut.value === 'retard') {
       if (etatEcheance(risque)?.etat !== 'depasse') return false;
@@ -595,6 +606,7 @@ function reinitialiserFiltres() {
   filtreCategorie.value = '';
   filtreNiveau.value = '';
   filtreStatut.value = '';
+  filtreOrigine.value = '';
   celluleChoisie = null;
   afficherListe();
 }
@@ -1207,7 +1219,7 @@ function gererRaccourcis(evenement) {
 function demarrer() {
   // Liste
   champRecherche.addEventListener('input', afficherListe);
-  for (const filtre of [filtreNiveau, filtreStatut, selecteurTri]) filtre.addEventListener('change', afficherListe);
+  for (const filtre of [filtreNiveau, filtreStatut, filtreOrigine, selecteurTri]) filtre.addEventListener('change', afficherListe);
   filtreCategorie.addEventListener('change', afficherTout);
   boutonReinitialiser.addEventListener('click', () => {
     reinitialiserFiltres();

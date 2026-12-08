@@ -429,7 +429,9 @@ function creerGrille(code, reponses = {}) {
     return;
   }
 
-  const sections = ref.sections.map((section) => {
+  // Chaque section est un bloc repliable (<details>) : avec 118 contrôles pour
+  // ISO 27001, on ne déplie que les sections qui restent à évaluer.
+  const sections = ref.sections.map((section, rang) => {
     const lignes = section.controles.map((c) => {
       const choix = creerElement('div', 'reponses');
       choix.setAttribute('role', 'radiogroup');
@@ -454,13 +456,51 @@ function creerGrille(code, reponses = {}) {
         choix,
       );
     });
-    return creerElement(
-      'section',
+    // Raccourci : donner la même réponse à toute la section (ex. N/A pour les mesures physiques).
+    const raccourcis = creerElement('div', 'groupe-controles__raccourcis', creerElement('span', '', 'Toute la section :'));
+    for (const r of REPONSES) {
+      const bouton = creerElement('button', `reponse-rapide reponse-rapide--${r.valeur}`, r.court);
+      bouton.type = 'button';
+      bouton.title = `Marquer toute la section « ${r.libelle.toLowerCase()} »`;
+      bouton.addEventListener('click', () => {
+        for (const radio of bloc.querySelectorAll(`input[value="${r.valeur}"]`)) radio.checked = true;
+        for (const ligne of bloc.querySelectorAll('.controle--manquant')) ligne.classList.remove('controle--manquant');
+        majNoteAudit();
+      });
+      raccourcis.append(bouton);
+    }
+
+    const bloc = creerElement(
+      'details',
       'groupe-controles',
-      creerElement('h3', 'panneau__sous-titre', section.titre, creerElement('span', 'groupe-controles__nb', section.controles.length)),
+      creerElement(
+        'summary',
+        'groupe-controles__titre',
+        creerElement('span', 'groupe-controles__nom', section.titre),
+        creerElement('span', 'groupe-controles__avancement'),
+      ),
+      raccourcis,
       ...lignes,
     );
+    // Ouverte si elle contient encore des contrôles à évaluer (la première au minimum).
+    bloc.open = rang === 0 || section.controles.some((c) => !reponses[c.id]);
+    return bloc;
   });
+
+  // Barre d'outils de la grille
+  const afficherAFaire = creerElement('label', 'grille-controles__option');
+  const caseAFaire = creerElement('input');
+  caseAFaire.type = 'checkbox';
+  caseAFaire.addEventListener('change', () => grilleControles.classList.toggle('grille-controles--a-faire', caseAFaire.checked));
+  afficherAFaire.append(caseAFaire, ' Masquer les contrôles déjà évalués');
+  const toutDeplier = creerElement('button', 'bouton bouton--petit bouton--fantome', 'Tout déplier');
+  toutDeplier.type = 'button';
+  toutDeplier.addEventListener('click', () => grilleControles.querySelectorAll('details').forEach((d) => (d.open = true)));
+  const toutReplier = creerElement('button', 'bouton bouton--petit bouton--fantome', 'Tout replier');
+  toutReplier.type = 'button';
+  toutReplier.addEventListener('click', () => grilleControles.querySelectorAll('details').forEach((d) => (d.open = false)));
+  const outils = creerElement('div', 'grille-controles__outils', afficherAFaire, toutDeplier, toutReplier);
+  grilleControles.classList.remove('grille-controles--a-faire');
 
   const legende = creerElement(
     'p',
@@ -468,7 +508,7 @@ function creerGrille(code, reponses = {}) {
     REPONSES.map((r) => `${r.court} = ${r.libelle.toLowerCase()}`).join(' · '),
     ' — conforme = 1 point, partiel = 0,5, non conforme = 0, non applicable n’est pas compté.',
   );
-  grilleControles.replaceChildren(legende, ...sections);
+  grilleControles.replaceChildren(legende, outils, ...sections);
   majNoteAudit();
 }
 
@@ -480,8 +520,28 @@ function lireReponses() {
   return reponses;
 }
 
+// Avancement et note de chaque section, affichés dans son titre.
+function majSections() {
+  for (const bloc of grilleControles.querySelectorAll('.groupe-controles')) {
+    const total = bloc.querySelectorAll('.controle').length;
+    const coches = [...bloc.querySelectorAll('input[type="radio"]:checked')].map((r) => r.value);
+    let points = 0;
+    let applicables = 0;
+    for (const statut of coches) {
+      if (POINTS[statut] === null) continue;
+      points += POINTS[statut];
+      applicables += 1;
+    }
+    const zone = bloc.querySelector('.groupe-controles__avancement');
+    const complet = coches.length === total;
+    zone.textContent = `${coches.length} / ${total}` + (applicables ? ` · ${Math.round((points / applicables) * 100)} %` : '');
+    zone.className = `groupe-controles__avancement${complet ? ' groupe-controles__avancement--complet' : ''}`;
+  }
+}
+
 // Même calcul que le backend : on l'affiche avant l'enregistrement.
 function majNoteAudit() {
+  majSections();
   const total = grilleControles.querySelectorAll('.controle').length;
   const reponses = Object.values(lireReponses());
   let points = 0;
@@ -500,6 +560,12 @@ function majNoteAudit() {
   const badge = $('audit-niveau');
   badge.className = `badge badge--${niveau ? CLASSE_NIVEAU_AUDIT[niveau] : 'neutre'}`;
   badge.textContent = niveau ? (complet ? niveau : `${niveau} (provisoire)`) : 'À évaluer';
+
+  // Nombre d'écarts qui deviendront des risques
+  const ecarts = reponses.filter((r) => r === 'non_conforme' || r === 'partiel').length;
+  $('audit-ecarts').textContent = ecarts
+    ? `${pluriel(ecarts, 'écart')} pour l'instant : non conforme = probabilité 4 × impact 4 (élevé), partiel = 3 × 3 (moyen). Pas de doublon si l'audit est refait.`
+    : "Non conforme : probabilité 4 × impact 4 (élevé) · Partiel : 3 × 3 (moyen). Pas de doublon si l'audit est refait.";
 
   $('audit-jauge').style.width = total ? `${(reponses.length / total) * 100}%` : '0%';
   $('audit-progression').textContent = total ? `${reponses.length} / ${total} contrôles évalués` : '';
@@ -550,7 +616,12 @@ async function ouvrirAudit(audit = null, modele = null) {
     ? `Audit du ${formaterDate(detail.date_audit)}`
     : modele ? `Nouvel audit · ${modele.entreprise}` : 'Nouvel audit';
   $('audit-enregistrer').textContent = detail ? 'Enregistrer les modifications' : "Enregistrer l'audit";
-  $('message-audit').hidden = true;
+  $('audit-creer-risques').checked = true;
+  const message = $('message-audit');
+  message.hidden = !(detail?.controles_manquants);
+  if (detail?.controles_manquants) {
+    message.textContent = `Cet audit a été fait avec une grille plus courte : ${pluriel(detail.controles_manquants, 'contrôle')} à évaluer avant de pouvoir l'enregistrer de nouveau.`;
+  }
   fenetreAudit.showModal();
   if (!champs.entreprise.value) champs.entreprise.focus();
 }
@@ -582,6 +653,7 @@ async function enregistrerAudit(evenement) {
     auditeur: champs.auditeur.value.trim(),
     observations: champs.observations.value.trim(),
     reponses: lireReponses(),
+    creer_risques: $('audit-creer-risques').checked,
   };
 
   // Vérifications côté navigateur (le backend refait les mêmes).
@@ -596,6 +668,7 @@ async function enregistrerAudit(evenement) {
     erreur = `Il reste ${pluriel(manquants, 'contrôle')} à évaluer.`;
     const premier = [...grilleControles.querySelectorAll('.controle')].find((c) => !c.querySelector('input:checked'));
     premier?.classList.add('controle--manquant');
+    if (premier) premier.closest('details').open = true;
     premier?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
   if (erreur) {
@@ -612,14 +685,28 @@ async function enregistrerAudit(evenement) {
       ? await appelerAPI(`${URL_AUDITS}/${idAuditEnModification}`, { ...options, method: 'PUT' })
       : await appelerAPI(URL_AUDITS, { ...options, method: 'POST' });
     fenetreAudit.close();
-    notifier(`Audit ${NOMS_REFERENTIEL[resultat.referentiel]} de « ${resultat.entreprise} » enregistré : ${resultat.score} %. Prochain audit le ${formaterDate(resultat.prochain_audit)}.`);
+    notifier(`Audit ${NOMS_REFERENTIEL[resultat.referentiel]} de « ${resultat.entreprise} » enregistré : ${resultat.score} %. Prochain audit le ${formaterDate(resultat.prochain_audit)}.${texteBilan(resultat.risques)}`);
     await chargerAudits();
+    // Le registre et la matrice (app.js) affichent les risques créés par l'audit.
+    await chargerRisques();
   } catch (e) {
     message.textContent = e.message;
     message.hidden = false;
   } finally {
     bouton.disabled = false;
   }
+}
+
+
+// Phrase de bilan sur le registre, par exemple « 3 risques créés, 1 maîtrisé ».
+function texteBilan(bilan) {
+  if (!bilan) return '';
+  const morceaux = [];
+  if (bilan.crees) morceaux.push(`${pluriel(bilan.crees, 'risque')} créé${bilan.crees > 1 ? 's' : ''}`);
+  if (bilan.rouverts) morceaux.push(`${bilan.rouverts} rouvert${bilan.rouverts > 1 ? 's' : ''}`);
+  if (bilan.maitrises) morceaux.push(`${bilan.maitrises} maîtrisé${bilan.maitrises > 1 ? 's' : ''}`);
+  if (bilan.suivis) morceaux.push(`${bilan.suivis} déjà au registre`);
+  return morceaux.length ? ` Registre : ${morceaux.join(', ')}.` : '';
 }
 
 
