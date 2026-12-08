@@ -78,6 +78,7 @@ ryzyko/
 | `proprietaire` | TEXT | Facultatif |
 | `statut` | TEXT | Identifié, En traitement, Maîtrisé ou Accepté |
 | `mesure` | TEXT | Facultatif (mesure de traitement) |
+| `echeance` | TEXT | Échéance de traitement (AAAA-MM-JJ), calculée selon la criticité si elle n'est pas fournie (v2) |
 | `date_creation` | TEXT | Automatique |
 
 ### Communication front ↔ API
@@ -227,3 +228,24 @@ L'API renvoie aussi des champs calculés : `niveau`, `prochain_audit` (date + 6 
 | POST | `/api/audits` | 201 + audit créé, ou 400 |
 | PUT | `/api/audits/:id` | 200, 400 ou 404 |
 | DELETE | `/api/audits/:id` | 204 ou 404 |
+
+---
+
+## 7. Version 2 : échéances de traitement selon la dangerosité
+
+Chaque risque reçoit une **échéance de traitement** qui dépend de sa criticité :
+
+| Criticité | Délai conseillé |
+|---|---|
+| 🔴 Élevée (15 à 25) | 30 jours |
+| 🟠 Moyenne (7 à 14) | 90 jours |
+| 🟢 Faible (1 à 6) | 180 jours |
+
+- Dans le formulaire, l'échéance est **proposée automatiquement** dès que la probabilité et l'impact sont choisis, et suit la criticité tant qu'on ne la change pas à la main. Elle reste **modifiable** ; un bouton « Appliquer le délai conseillé » permet de revenir au délai par défaut.
+- Si l'API reçoit un risque sans `echeance`, le serveur la calcule (date du jour + délai). Les risques créés avant la v2 reçoivent au démarrage une échéance égale à leur date de création + délai.
+- Un **bandeau** en haut de page signale les risques en retard et ceux dont l'échéance tombe dans les 7 jours. La liste a une colonne **Échéance** (triable), un filtre « Échéance dépassée », et l'échéance apparaît aussi dans « À traiter en priorité » et dans l'export CSV.
+- Un risque **Maîtrisé** ou **Accepté** n'a plus d'échéance à surveiller : sa date est barrée et il ne déclenche aucune alerte.
+
+![Alertes d'échéance](assets/capture-echeances.png)
+
+![Liste triée par échéance](assets/capture-echeances-liste.png)

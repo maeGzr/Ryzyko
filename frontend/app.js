@@ -45,6 +45,11 @@ const LIBELLE_NIVEAU = { faible: 'Faible', moyen: 'Moyen', eleve: 'Élevé' };
 const CATEGORIES = ['Technique', 'Humain', 'Juridique', 'Financier'];
 const STATUTS = ['Identifié', 'En traitement', 'Maîtrisé', 'Accepté'];
 
+// v2 : délai de traitement (en jours) selon la dangerosité. Mêmes valeurs que le backend.
+const DELAI_TRAITEMENT = { eleve: 30, moyen: 90, faible: 180 };
+// Une échéance est signalée « proche » quand il reste 7 jours ou moins.
+const JOURS_ECHEANCE_PROCHE = 7;
+
 // Un risque « Maîtrisé » ou « Accepté » est considéré comme traité.
 const STATUTS_TRAITES = ['Maîtrisé', 'Accepté'];
 
@@ -115,6 +120,9 @@ let idEnModification = null;
 // Case de la matrice utilisée comme filtre : { probabilite, impact }, ou null.
 let celluleChoisie = null;
 
+// v2 : true tant que l'échéance du formulaire suit la criticité (pas modifiée à la main).
+let echeanceAutomatique = true;
+
 // id du dernier risque créé ou modifié, mis en surbrillance quelques secondes.
 let idSurligne = null;
 
@@ -168,6 +176,21 @@ function formaterDate(valeur) {
 
   const horodatage = enDate(texte);
   return horodatage ? new Date(horodatage).toLocaleDateString('fr-FR') : texte;
+}
+
+// v2 : date du jour + nbJours, au format AAAA-MM-JJ (heure locale).
+function dansNJours(nbJours) {
+  const d = new Date();
+  d.setDate(d.getDate() + nbJours);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// v2 : nombre de jours entre aujourd'hui et une date AAAA-MM-JJ (négatif si elle est passée).
+function joursAvant(texte) {
+  const [a, m, j] = String(texte).split('-').map(Number);
+  const maintenant = new Date();
+  const aujourdhui = Date.UTC(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate());
+  return Math.round((Date.UTC(a, m - 1, j) - aujourdhui) / 86400000);
 }
 
 // Minuscules et sans accents : « electrique » trouve « Électrique ».
@@ -299,6 +322,34 @@ function creerBadge(criticite) {
 function creerStatut(statut) {
   if (!statut) return document.createTextNode('—');
   return creerElement('span', `statut statut--${CLASSE_STATUT[statut] ?? ''}`, statut);
+}
+
+
+// v2 : état de l'échéance d'un risque. null si le risque est traité ou sans échéance.
+// Sinon { jours, etat } avec etat = « depasse », « proche » ou « ok ».
+function etatEcheance(risque) {
+  if (!risque.echeance || STATUTS_TRAITES.includes(risque.statut)) return null;
+  const jours = joursAvant(risque.echeance);
+  return { jours, etat: jours < 0 ? 'depasse' : jours <= JOURS_ECHEANCE_PROCHE ? 'proche' : 'ok' };
+}
+
+function texteDelai(jours) {
+  if (jours < 0) return `En retard de ${pluriel(-jours, 'jour')}`;
+  if (jours === 0) return "Aujourd'hui";
+  return `Dans ${pluriel(jours, 'jour')}`;
+}
+
+// Cellule « Échéance » : date et, si besoin, pastille « En retard » ou « Dans 3 jours ».
+function creerCelluleEcheance(risque) {
+  const etat = etatEcheance(risque);
+  const bloc = creerElement('div', `echeance${etat ? '' : ' echeance--traite'}`, formaterDate(risque.echeance));
+  if (etat && etat.etat !== 'ok') {
+    bloc.append(creerElement('span', `echeance__etat echeance__etat--${etat.etat === 'depasse' ? 'depasse' : 'bientot'}`, texteDelai(etat.jours)));
+  }
+  if (!etat && risque.echeance) bloc.title = 'Risque traité : plus de délai à surveiller';
+  const cellule = creerElement('td', 'cellule-echeance', bloc);
+  cellule.dataset.label = 'Échéance';
+  return cellule;
 }
 
 
@@ -438,6 +489,7 @@ function creerLigne(risque) {
     celluleStatut,
     creerCellule(risque.proprietaire, 'Propriétaire'),
     creerCellule(risque.mesure, 'Mesure', 'cellule-secondaire cellule-mesure'),
+    creerCelluleEcheance(risque),
     creerCellule(formaterDate(risque.date_creation), 'Créé le', 'cellule-date'),
     creerCelluleActions(risque),
   );
@@ -479,7 +531,9 @@ function filtrer(liste) {
   return liste.filter((risque) => {
     if (filtreCategorie.value && risque.categorie !== filtreCategorie.value) return false;
     if (filtreNiveau.value && niveauDe(criticiteDe(risque)) !== filtreNiveau.value) return false;
-    if (filtreStatut.value && risque.statut !== filtreStatut.value) return false;
+    if (filtreStatut.value === 'retard') {
+      if (etatEcheance(risque)?.etat !== 'depasse') return false;
+    } else if (filtreStatut.value && risque.statut !== filtreStatut.value) return false;
     if (
       celluleChoisie &&
       (enNombre(risque.probabilite) !== celluleChoisie.probabilite || enNombre(risque.impact) !== celluleChoisie.impact)
@@ -502,6 +556,8 @@ const COMPARAISONS = {
   titre: (a, b) => String(a.titre ?? '').localeCompare(String(b.titre ?? ''), 'fr', { sensitivity: 'base' }),
   date: (a, b) => enDate(a.date_creation) - enDate(b.date_creation) || a.id - b.id,
   statut: (a, b) => STATUTS.indexOf(a.statut) - STATUTS.indexOf(b.statut),
+  // Sans échéance : toujours en fin de liste dans l'ordre croissant.
+  echeance: (a, b) => String(a.echeance || '9999').localeCompare(String(b.echeance || '9999')),
 };
 
 // Le sélecteur de tri contient « cle-sens », par exemple « criticite-desc ».
@@ -549,10 +605,67 @@ function reinitialiserFiltres() {
 // ---------------------------------------------------------------------------
 
 function afficherTableauDeBord() {
+  afficherAlertesEcheances();
   afficherIndicateurs();
   afficherPriorites();
   afficherRepartition();
   afficherStatuts();
+}
+
+// v2 : bandeau des risques non traités dont l'échéance est dépassée ou proche.
+function afficherAlertesEcheances() {
+  const zone = $('alertes-echeances');
+  const alertes = risques
+    .map((risque) => ({ risque, etat: etatEcheance(risque) }))
+    .filter(({ etat }) => etat && etat.etat !== 'ok')
+    .sort((a, b) => a.etat.jours - b.etat.jours || criticiteDe(b.risque) - criticiteDe(a.risque));
+
+  zone.hidden = alertes.length === 0;
+  if (zone.hidden) return;
+
+  const enRetard = alertes.filter(({ etat }) => etat.etat === 'depasse').length;
+  zone.className = `rappels ${enRetard ? 'rappels--retard' : 'rappels--bientot'}`;
+  const resume = [
+    enRetard ? `${pluriel(enRetard, 'risque')} en retard de traitement` : '',
+    alertes.length > enRetard ? `${pluriel(alertes.length - enRetard, 'échéance')} dans les ${JOURS_ECHEANCE_PROCHE} jours` : '',
+  ].filter(Boolean).join(' · ');
+
+  const liste = creerElement('ul', 'rappels__liste');
+  for (const { risque, etat } of alertes.slice(0, 5)) {
+    const bouton = creerElement('button', 'bouton bouton--petit bouton--secondaire', 'Ouvrir');
+    bouton.type = 'button';
+    bouton.addEventListener('click', () => ouvrirFormulaire(risque));
+    liste.append(
+      creerElement(
+        'li',
+        `rappels__element rappels__element--${etat.etat === 'depasse' ? 'depasse' : 'bientot'}`,
+        creerBadge(criticiteDe(risque)),
+        creerElement('strong', '', texteOuTiret(risque.titre)),
+        creerElement('span', 'rappels__delai', `${formaterDate(risque.echeance)} · ${texteDelai(etat.jours).toLowerCase()}`),
+        bouton,
+      ),
+    );
+  }
+  if (alertes.length > 5) {
+    const voir = creerElement('button', 'bouton bouton--petit bouton--fantome', `Voir les ${alertes.length} risques`);
+    voir.type = 'button';
+    voir.addEventListener('click', () => {
+      selecteurTri.value = 'echeance-asc';
+      afficherListe();
+      $('titre-liste').scrollIntoView({ behavior: 'smooth' });
+    });
+    liste.append(creerElement('li', '', voir));
+  }
+
+  zone.replaceChildren(
+    creerElement(
+      'p',
+      'rappels__titre',
+      creerIcone('M12 7v5l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0z'),
+      resume,
+    ),
+    liste,
+  );
 }
 
 // Cartes du haut : total, % traités et nombre de risques par niveau.
@@ -610,8 +723,13 @@ function afficherPriorites() {
         creerElement('span', 'priorite__titre', texteOuTiret(risque.titre)),
         creerElement('span', 'priorite__proprietaire', risque.proprietaire || 'Sans propriétaire'),
       );
+      const etat = etatEcheance(risque);
+      if (etat) {
+        bouton.append(creerElement('span', `priorite__echeance priorite__echeance--${etat.etat}`, texteDelai(etat.jours)));
+        bouton.title = `Modifier ce risque · échéance le ${formaterDate(risque.echeance)}`;
+      }
       bouton.type = 'button';
-      bouton.title = 'Modifier ce risque';
+      if (!bouton.title) bouton.title = 'Modifier ce risque';
       bouton.addEventListener('click', () => ouvrirFormulaire(risque));
       return creerElement('li', '', bouton);
     }),
@@ -766,8 +884,11 @@ function ouvrirFormulaire(risque = null) {
   boutonEnregistrer.textContent = libelleBoutonEnregistrer();
 
   // Chaque champ porte le même nom (attribut name) que la colonne de la table.
+  // v2 : un risque existant garde son échéance ; un nouveau risque la reçoit selon la criticité.
+  echeanceAutomatique = !risque;
   if (risque) {
     for (const nom of CHAMPS_TEXTE) formulaire.elements[nom].value = risque[nom] ?? '';
+    formulaire.elements.echeance.value = risque.echeance ?? '';
     // Pour un groupe de boutons radio, .value coche le bouton qui a cette valeur.
     formulaire.elements.probabilite.value = String(risque.probabilite ?? '');
     formulaire.elements.impact.value = String(risque.impact ?? '');
@@ -815,9 +936,33 @@ function majApercu() {
     );
   }
 
+  majEcheanceConseillee(complet ? Number(probabilite) * Number(impact) : null);
+
   // Conseil (non bloquant) : un risque élevé sans mesure de traitement.
   const eleve = complet && Number(probabilite) * Number(impact) >= SEUIL_ELEVE;
   conseilMesure.hidden = !(eleve && !formulaire.elements.mesure.value.trim());
+}
+
+// v2 : propose l'échéance selon la criticité. Tant que l'utilisateur n'a pas choisi
+// une date lui-même, le champ suit la criticité ; sinon un bouton permet de l'appliquer.
+function majEcheanceConseillee(criticite) {
+  const champ = formulaire.elements.echeance;
+  const aide = $('aide-echeance');
+  const bouton = $('bouton-echeance-conseillee');
+
+  if (criticite === null) {
+    aide.textContent = "Choisissez la probabilité et l'impact : l'échéance sera proposée selon la criticité.";
+    bouton.hidden = true;
+    if (echeanceAutomatique) champ.value = '';
+    return;
+  }
+
+  const niveau = niveauDe(criticite);
+  const conseillee = dansNJours(DELAI_TRAITEMENT[niveau]);
+  if (echeanceAutomatique) champ.value = conseillee;
+  aide.textContent = `Délai conseillé pour un risque ${LIBELLE_NIVEAU[niveau].toLowerCase()} : ${DELAI_TRAITEMENT[niveau]} jours, soit le ${formaterDate(conseillee)}.`;
+  bouton.hidden = champ.value === conseillee;
+  bouton.dataset.date = conseillee;
 }
 
 // Lit le formulaire. Les clés de l'objet sont les noms des colonnes de la table.
@@ -840,6 +985,7 @@ function validerFormulaire(donnees) {
   if (!CATEGORIES.includes(donnees.categorie)) erreurs.categorie = 'Choisissez une catégorie.';
   if (!estNoteValide(donnees.probabilite)) erreurs.probabilite = 'Choisissez une probabilité de 1 à 5.';
   if (!estNoteValide(donnees.impact)) erreurs.impact = 'Choisissez un impact de 1 à 5.';
+  if (!donnees.echeance) erreurs.echeance = "Choisissez une échéance de traitement.";
   return erreurs;
 }
 
@@ -984,7 +1130,7 @@ function exporterCSV() {
   }
 
   const colonnes = ['id', 'titre', 'description', 'categorie', 'probabilite', 'impact', 'criticite', 'niveau',
-    'statut', 'proprietaire', 'mesure', 'date_creation'];
+    'statut', 'proprietaire', 'mesure', 'echeance', 'date_creation'];
 
   // Une valeur est entourée de guillemets ; un guillemet interne est doublé.
   const cellule = (valeur) => `"${String(valeur ?? '').replace(/"/g, '""')}"`;
@@ -1093,6 +1239,16 @@ function demarrer() {
   formulaire.addEventListener('submit', enregistrerRisque);
   formulaire.addEventListener('input', effacerErreurChamp);
   formulaire.elements.mesure.addEventListener('input', majApercu);
+  // v2 : une date choisie à la main n'est plus remplacée par la date conseillée.
+  formulaire.elements.echeance.addEventListener('input', () => {
+    echeanceAutomatique = false;
+    majApercu();
+  });
+  $('bouton-echeance-conseillee').addEventListener('click', (e) => {
+    formulaire.elements.echeance.value = e.currentTarget.dataset.date;
+    echeanceAutomatique = true;
+    majApercu();
+  });
   fenetre.addEventListener('close', reinitialiserFormulaire);
   creerChoixNotes();
 

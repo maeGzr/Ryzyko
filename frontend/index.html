@@ -62,6 +62,9 @@
 
   <main class="conteneur">
 
+    <!-- v2 : risques dont l'échéance de traitement est dépassée ou proche. Rempli par app.js. -->
+    <section class="rappels" id="alertes-echeances" aria-label="Échéances de traitement" hidden></section>
+
     <!-- v2 : rappel des audits à refaire (tous les 6 mois). Rempli par audits.js. -->
     <section class="rappels" id="rappels" aria-label="Rappels d'audit" hidden></section>
 
@@ -223,12 +226,15 @@
           <option>En traitement</option>
           <option>Maîtrisé</option>
           <option>Accepté</option>
+          <option value="retard">Échéance dépassée</option>
         </select>
         <select id="tri" aria-label="Trier la liste">
           <option value="criticite-desc">Criticité décroissante</option>
           <option value="criticite-asc">Criticité croissante</option>
           <option value="titre-asc">Titre (A → Z)</option>
           <option value="titre-desc">Titre (Z → A)</option>
+          <option value="echeance-asc">Échéance la plus proche</option>
+          <option value="echeance-desc">Échéance la plus lointaine</option>
           <option value="date-desc">Plus récents d'abord</option>
           <option value="date-asc">Plus anciens d'abord</option>
           <option value="statut-asc">Statut (à traiter d'abord)</option>
@@ -247,6 +253,7 @@
               <th scope="col" data-tri="statut">Statut</th>
               <th scope="col">Propriétaire</th>
               <th scope="col">Mesure de traitement</th>
+              <th scope="col" data-tri="echeance">Échéance</th>
               <th scope="col" data-tri="date">Créé le</th>
               <th scope="col"><span class="visuellement-masque">Actions</span></th>
             </tr>
@@ -339,6 +346,17 @@
       <div class="champ">
         <label for="proprietaire">Propriétaire</label>
         <input type="text" id="proprietaire" name="proprietaire" placeholder="Ex. : Service IT, Mme Martin…" maxlength="100" autocomplete="off">
+      </div>
+
+      <!-- v2 : échéance de traitement, proposée selon la criticité et modifiable -->
+      <div class="champ">
+        <label for="echeance">Échéance de traitement</label>
+        <div class="echeance-champ">
+          <input type="date" id="echeance" name="echeance">
+          <button type="button" class="bouton bouton--petit bouton--fantome" id="bouton-echeance-conseillee" hidden>Appliquer le délai conseillé</button>
+        </div>
+        <p class="champ__aide" id="aide-echeance">Choisissez la probabilité et l'impact : l'échéance sera proposée selon la criticité.</p>
+        <p class="champ__erreur" data-erreur="echeance"></p>
       </div>
 
       <div class="champ">

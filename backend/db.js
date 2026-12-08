@@ -22,6 +22,21 @@ db.exec(`
   )
 `);
 
+// v2 : échéance de traitement de chaque risque (AAAA-MM-JJ). Ajoutée par
+// ALTER TABLE pour les bases créées avant la v2, puis remplie pour les risques
+// existants : date de création + délai selon la criticité (voir server.js).
+const colonnes = db.prepare('PRAGMA table_info(risques)').all().map((c) => c.name);
+if (!colonnes.includes('echeance')) {
+  db.exec('ALTER TABLE risques ADD COLUMN echeance TEXT');
+}
+db.exec(`
+  UPDATE risques SET echeance = date(date_creation, '+' ||
+    CASE WHEN probabilite * impact >= 15 THEN 30
+         WHEN probabilite * impact >= 7  THEN 90
+         ELSE 180 END || ' days')
+  WHERE echeance IS NULL
+`);
+
 // v2 : audits de conformité (NIS2, ISO 27001).
 // reponses contient le statut de chaque contrôle, au format JSON :
 //   {"NIS2-21a": "conforme", "NIS2-21b": "partiel", ...}

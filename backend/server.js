@@ -11,6 +11,30 @@ const PORT = process.env.PORT || 3000;
 const CATEGORIES = ['Technique', 'Humain', 'Juridique', 'Financier'];
 const STATUTS = ['Identifié', 'En traitement', 'Maîtrisé', 'Accepté'];
 
+// v2 : délai de traitement selon la dangerosité (criticité = probabilité × impact).
+// Élevé (15 à 25) : 30 jours · Moyen (7 à 14) : 90 jours · Faible (1 à 6) : 180 jours.
+// Mêmes délais dans db.js (risques existants) et dans frontend/app.js (suggestion).
+function delaiTraitement(criticite) {
+  if (criticite >= 15) return 30;
+  if (criticite >= 7) return 90;
+  return 180;
+}
+
+// Date du jour + nbJours, au format AAAA-MM-JJ (heure locale du serveur).
+function dansNJours(nbJours) {
+  const d = new Date();
+  d.setDate(d.getDate() + nbJours);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// Vérifie qu'une chaîne est une vraie date AAAA-MM-JJ (refuse 2026-02-30).
+function estDateValide(texte) {
+  if (typeof texte !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(texte)) return false;
+  const [a, m, j] = texte.split('-').map(Number);
+  const d = new Date(Date.UTC(a, m - 1, j));
+  return d.getUTCFullYear() === a && d.getUTCMonth() === m - 1 && d.getUTCDate() === j;
+}
+
 app.use(express.json());
 
 // Le frontend est servi par Express : même origine, donc pas de CORS
@@ -41,6 +65,14 @@ function valider(body) {
     return { erreur: 'Statut invalide (' + STATUTS.join(', ') + ').' };
   }
 
+  // Échéance : facultative. Absente ou vide, elle est calculée selon la criticité.
+  let echeance = b.echeance;
+  if (echeance === undefined || echeance === null || echeance === '') {
+    echeance = dansNJours(delaiTraitement(b.probabilite * b.impact));
+  } else if (!estDateValide(echeance)) {
+    return { erreur: "L'échéance doit être une date au format AAAA-MM-JJ." };
+  }
+
   return {
     donnees: {
       titre,
@@ -51,6 +83,7 @@ function valider(body) {
       proprietaire: b.proprietaire || null,
       statut,
       mesure: b.mesure || null,
+      echeance,
     },
   };
 }
@@ -74,8 +107,8 @@ app.post('/api/risques', (req, res) => {
 
   const info = db
     .prepare(
-      `INSERT INTO risques (titre, description, categorie, probabilite, impact, proprietaire, statut, mesure)
-       VALUES (@titre, @description, @categorie, @probabilite, @impact, @proprietaire, @statut, @mesure)`
+      `INSERT INTO risques (titre, description, categorie, probabilite, impact, proprietaire, statut, mesure, echeance)
+       VALUES (@titre, @description, @categorie, @probabilite, @impact, @proprietaire, @statut, @mesure, @echeance)`
     )
     .run(donnees);
 
@@ -94,7 +127,7 @@ app.put('/api/risques/:id', (req, res) => {
   db.prepare(
     `UPDATE risques SET titre = @titre, description = @description, categorie = @categorie,
        probabilite = @probabilite, impact = @impact, proprietaire = @proprietaire,
-       statut = @statut, mesure = @mesure
+       statut = @statut, mesure = @mesure, echeance = @echeance
      WHERE id = @id`
   ).run({ ...donnees, id: req.params.id });
 
