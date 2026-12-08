@@ -29,10 +29,30 @@ async function chargerUtilisateur() {
   document.body.classList.add(`role-${u.role}`);
   document.getElementById('utilisateur-initiale').textContent = u.nom.charAt(0).toUpperCase();
   document.getElementById('utilisateur-nom').textContent = u.nom;
-  // Un client voit le nom de son entreprise : il sait que la vue est filtrée.
+  // Le nom d'un compte client est celui de son entreprise : la vue est filtrée.
   document.getElementById('utilisateur-role').textContent =
-    u.role === 'client' ? `Client · ${u.entreprise} · lecture seule` : LIBELLES_ROLES[u.role] ?? u.role;
+    u.role === 'client' ? 'Client · lecture seule' : LIBELLES_ROLES[u.role] ?? u.role;
   document.getElementById('utilisateur').hidden = false;
+  if (u.role === 'client') verrouillerFenetresPourClient();
+  // Prévient les autres scripts (messagerie.js : compteur de non-lus).
+  document.dispatchEvent(new Event('utilisateur-charge'));
+}
+
+// Un client consulte les risques et les audits sans pouvoir les modifier : à
+// chaque ouverture de ces fenêtres, tous leurs champs passent en lecture seule.
+// (Le serveur refuse de toute façon les modifications : 403.)
+function verrouillerFenetresPourClient() {
+  for (const id of ['fenetre-formulaire', 'fenetre-audit']) {
+    const fenetre = document.getElementById(id);
+    if (!fenetre) continue;
+    const verrouiller = () => {
+      if (!fenetre.open) return;
+      for (const champ of fenetre.querySelectorAll('input, select, textarea')) champ.disabled = true;
+    };
+    // L'attribut « open » change à chaque ouverture ; la grille d'audit est
+    // construite juste après, d'où l'observation des ajouts d'éléments aussi.
+    new MutationObserver(verrouiller).observe(fenetre, { attributes: true, attributeFilter: ['open'], childList: true, subtree: true });
+  }
 }
 
 async function seDeconnecter() {

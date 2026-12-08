@@ -3101,7 +3101,10 @@ body.role-client #bouton-enregistrer,
 body.role-client #audit-enregistrer,
 body.role-client #plan-ajout,
 body.role-client .plan-action .bouton-icone,
-body.role-client .ligne-message .bouton {
+body.role-client .ligne-message .bouton,
+body.role-client .preuve__fichier button,
+body.role-client #frise .bouton,
+body:not(.role-client) .client-seulement {
   display: none;
 }
 
@@ -3238,4 +3241,294 @@ body.role-client .frise__echeance {
 #fenetre-mot-de-passe .champ,
 #fenetre-mot-de-passe .message {
   text-align: left;
+}
+
+
+/* ============================================================
+   v2 : demandes d'audit et messagerie interne
+   ============================================================ */
+
+.bouton-messagerie {
+  position: relative;
+}
+
+.bouton-messagerie .compteur {
+  position: absolute;
+  top: -6px;
+  right: -7px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 0.68rem;
+  box-shadow: 0 0 0 2px var(--fond);
+}
+
+/* Pastille du nombre de messages non lus */
+.compteur {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  background: var(--rouge);
+  border-radius: 999px;
+}
+
+.compteur[hidden] {
+  display: none;
+}
+
+.fenetre--messagerie {
+  width: min(1040px, calc(100vw - 24px));
+  height: min(720px, calc(100vh - 24px));
+}
+
+.messagerie {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  flex: 1;
+  min-height: 0;
+}
+
+.messagerie__liste {
+  margin: 0;
+  padding: 10px;
+  list-style: none;
+  overflow-y: auto;
+  border-right: 1px solid var(--bordure);
+}
+
+.messagerie__vide,
+.conversation__vide {
+  padding: 18px;
+  font-size: 0.9rem;
+  color: var(--texte-doux);
+}
+
+.conversation-resume {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 10px 12px;
+  font: inherit;
+  text-align: left;
+  color: var(--texte);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--rayon-petit);
+  cursor: pointer;
+}
+
+.conversation-resume:hover {
+  background: var(--survol);
+}
+
+.conversation-resume--active {
+  background: var(--accent-fond);
+  border-color: var(--bordure-forte);
+}
+
+.conversation-resume--non-lue strong {
+  color: var(--encre);
+}
+
+.conversation-resume__haut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-right: 26px;
+}
+
+.conversation-resume__ref {
+  font-size: 0.78rem;
+  color: var(--texte-doux);
+}
+
+.conversation-resume__extrait {
+  overflow: hidden;
+  font-size: 0.84rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--texte-doux);
+}
+
+.conversation-resume__compteur {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+/* Statut d'une demande */
+.demande-statut {
+  display: inline-block;
+  padding: 1px 9px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: 999px;
+  border: 1px solid var(--bordure-forte);
+}
+
+.demande-statut--attente {
+  color: var(--orange-texte);
+  background: var(--orange-fond);
+}
+
+.demande-statut--planifie {
+  color: var(--vert-texte);
+  background: var(--vert-fond);
+}
+
+.demande-statut--refuse {
+  color: var(--rouge-texte);
+  background: var(--rouge-fond);
+}
+
+.conversation {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.conversation__entete {
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--bordure);
+}
+
+.conversation__titre {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.1rem;
+  color: var(--encre);
+}
+
+.conversation__infos {
+  margin-top: 4px;
+  font-size: 0.84rem;
+  color: var(--texte-doux);
+}
+
+.conversation__outils {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  background: rgba(6, 10, 20, 0.35);
+  border-bottom: 1px solid var(--bordure);
+}
+
+.conversation__outils select,
+.conversation__outils input[type="date"] {
+  width: auto;
+  padding: 5px 10px;
+}
+
+.conversation__outils [hidden] {
+  display: none;
+}
+
+.outils__libelle {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--texte-doux);
+}
+
+.conversation__outils .bouton--primaire {
+  margin-left: auto;
+}
+
+.conversation__fil {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  margin: 0;
+  padding: 18px 20px;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.bulle {
+  align-self: flex-start;
+  max-width: 78%;
+  padding: 9px 13px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--bordure);
+  border-radius: 14px 14px 14px 4px;
+}
+
+.bulle--client {
+  border-color: rgba(255, 176, 32, 0.3);
+}
+
+.bulle--moi {
+  align-self: flex-end;
+  background: var(--accent-fond);
+  border-color: var(--bordure-forte);
+  border-radius: 14px 14px 4px 14px;
+}
+
+.bulle--systeme {
+  align-self: center;
+  max-width: 90%;
+  padding: 4px 12px;
+  font-size: 0.82rem;
+  color: var(--texte-doux);
+  background: none;
+  border-style: dashed;
+  border-radius: 999px;
+}
+
+.bulle__auteur {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 0.76rem;
+  color: var(--texte-doux);
+}
+
+.bulle__date {
+  color: var(--texte-doux);
+}
+
+.bulle__texte {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--encre);
+}
+
+.conversation__reponse {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--bordure);
+}
+
+.conversation__reponse textarea {
+  flex: 1;
+  resize: vertical;
+}
+
+@media (max-width: 760px) {
+  .messagerie {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(120px, 34%) 1fr;
+  }
+
+  .messagerie__liste {
+    border-right: 0;
+    border-bottom: 1px solid var(--bordure);
+  }
 }

@@ -52,9 +52,9 @@ Ouvrir ensuite **http://localhost:3000** dans un navigateur, puis se connecter a
 ```
 ryzyko/
 ├── assets/      logo.png, captures d'écran (liste, formulaire, audits)
-├── backend/     server.js, db.js, auth.js, audits.js, actions.js, referentiels.js, delais.js, package.json, .env.example
+├── backend/     server.js, db.js, auth.js, messagerie.js, audits.js, actions.js, referentiels.js, delais.js, package.json, .env.example
 │                uploads/ (pièces jointes des audits, créé au besoin, ignoré par Git)
-├── frontend/    index.html, style.css, session.js, app.js, audits.js, plans.js, tableau-de-bord.js, comptes.js,
+├── frontend/    index.html, style.css, session.js, app.js, audits.js, plans.js, tableau-de-bord.js, comptes.js, messagerie.js,
 │                connexion.html, connexion.js, rapport.html, rapport.css, rapport.js
 ├── .gitignore   node_modules/, .env, *.db, backend/uploads/
 └── README.md
@@ -354,7 +354,7 @@ L'application demande maintenant de se connecter. Sans session, toute page renvo
 
 - `admin` : tout, y compris supprimer un audit et gérer les comptes.
 - `auditeur` : lit et modifie les risques, plans d'action, audits et preuves.
-- `client` : un utilisateur d'une entreprise auditée. Il ne voit **que** les audits de son entreprise et les risques qui en viennent, en lecture seule. Le filtre est fait par le serveur : un audit d'une autre entreprise répond `404`, et toute écriture `403`.
+- `client` : un utilisateur d'une entreprise auditée. Il ne voit **que** les audits de son entreprise et les risques qui en viennent, en lecture seule : aucun bouton pour réaliser un audit ou modifier un risque, une preuve ou une action, et les fenêtres s'ouvrent en consultation. Le filtre est fait par le serveur : un audit d'une autre entreprise répond `404`, et toute écriture `403`, sauf dans la messagerie (section 14).
 
 **Gestion des comptes** (icône « Comptes » de l'en-tête, admins uniquement) : créer un compte, changer son nom, son rôle ou son entreprise, réinitialiser son mot de passe, le supprimer. Le bouton **Créer les comptes clients manquants** crée un compte client pour chaque entreprise auditée qui n'en a pas encore. Quand aucun mot de passe n'est saisi, le serveur génère un **mot de passe provisoire** affiché une seule fois à l'admin. Un admin ne peut ni supprimer son propre compte ni se retirer le rôle admin : il reste toujours un admin.
 
@@ -371,3 +371,19 @@ L'application demande maintenant de se connecter. Sans session, toute page renvo
 ![Page de connexion](assets/capture-connexion.png)
 
 ![Gestion des comptes](assets/capture-comptes.png)
+
+## 14. Version 2 : demandes d'audit et messagerie interne
+
+Un compte **client** clique sur **Demander un audit** : il choisit le référentiel (NIS2 ou ISO 27001), une date souhaitée (facultative) et écrit un message. La demande ouvre une **conversation** dans la messagerie interne du site.
+
+- **Messages** (icône bulle dans le bloc utilisateur) : la boîte de réception, avec une pastille rouge qui compte les messages non lus (mise à jour toutes les 30 secondes).
+- Tous les **admins et auditeurs** voient toutes les demandes ; un client ne voit que celles de son entreprise.
+- Chacun peut répondre dans la conversation (Ctrl + Entrée pour envoyer).
+- Un admin ou un auditeur change le **statut** : `En attente`, `Planifié` (avec la date prévue) ou `Refusé`. Un message automatique prévient le client.
+- **Réaliser l'audit** ouvre un nouvel audit déjà rempli avec l'entreprise et le référentiel demandés.
+
+Tables ajoutées : `demandes` (entreprise, référentiel, dates, statut), `messages` (auteur, texte, date) et `lectures` (dernier message lu par chaque utilisateur, pour les non-lus).
+
+**API** : `GET /api/demandes`, `GET /api/demandes/non-lus`, `POST /api/demandes` (client), `GET /api/demandes/:id`, `POST /api/demandes/:id/messages`, `PUT /api/demandes/:id/statut` (admin, auditeur).
+
+![Messagerie interne](assets/capture-messagerie.png)

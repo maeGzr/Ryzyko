@@ -22,6 +22,8 @@
   <script src="tableau-de-bord.js" defer></script>
   <!-- v2 : gestion des comptes (administrateurs) -->
   <script src="comptes.js" defer></script>
+  <!-- v2 : demandes d'audit des clients et messagerie interne -->
+  <script src="messagerie.js" defer></script>
 </head>
 <body>
 
@@ -58,6 +60,11 @@
             <span class="utilisateur__nom" id="utilisateur-nom"></span>
             <span class="utilisateur__role" id="utilisateur-role"></span>
           </span>
+          <!-- v2 : messagerie interne, avec le nombre de messages non lus -->
+          <button type="button" class="bouton-icone bouton-messagerie" id="bouton-messagerie" title="Messages : demandes d'audit" aria-label="Messages">
+            <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg>
+            <span class="compteur" id="compteur-non-lus" hidden></span>
+          </button>
           <button type="button" class="bouton-icone admin-seulement" id="bouton-comptes" title="Gérer les comptes" aria-label="Gérer les comptes">
             <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6"/></svg>
           </button>
@@ -68,6 +75,11 @@
             <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>
           </button>
         </div>
+        <!-- v2 : demande d'audit (clients) ; la messagerie est dans le bloc utilisateur -->
+        <button type="button" class="bouton bouton--primaire client-seulement" id="bouton-demander-audit" title="Demander un audit NIS2 ou ISO 27001">
+          <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3z"/><path d="M12 9v6M9 12h6"/></svg>
+          Demander un audit
+        </button>
         <button type="button" class="bouton bouton--secondaire" id="bouton-exporter" title="Télécharger la liste affichée au format CSV (Excel)">
           <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14"/></svg>
           Exporter
@@ -566,6 +578,62 @@
           <button type="submit" class="bouton bouton--primaire" id="compte-enregistrer">Créer le compte</button>
         </div>
       </form>
+    </div>
+  </dialog>
+
+  <!-- ===================== v2 : demande d'audit (client) ===================== -->
+  <dialog class="fenetre" id="fenetre-demande" aria-labelledby="titre-demande">
+    <div class="fenetre__entete">
+      <div>
+        <h2 class="panneau__titre" id="titre-demande">Demander un audit</h2>
+        <p class="panneau__info">Votre demande est envoyée aux auditeurs de Ryzyko. Vous suivrez la réponse dans « Messages ».</p>
+      </div>
+      <button type="button" class="bouton-icone" id="demande-fermer" aria-label="Fermer">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <form class="fenetre__corps" id="formulaire-demande" novalidate>
+      <div class="message message--erreur" id="message-demande" hidden></div>
+      <div class="grille-2">
+        <div class="champ">
+          <label for="demande-referentiel">Référentiel <span class="obligatoire">*</span></label>
+          <select id="demande-referentiel" name="referentiel" required>
+            <option value="NIS2">NIS2</option>
+            <option value="ISO27001">ISO/IEC 27001</option>
+          </select>
+        </div>
+        <div class="champ">
+          <label for="demande-date">Date souhaitée</label>
+          <input type="date" id="demande-date" name="date_souhaitee">
+        </div>
+      </div>
+      <div class="champ">
+        <label for="demande-message">Message <span class="obligatoire">*</span></label>
+        <textarea id="demande-message" name="message" rows="5" maxlength="2000" required placeholder="Contexte, sites concernés, contraintes de date…"></textarea>
+      </div>
+      <div class="boutons">
+        <button type="button" class="bouton bouton--secondaire" id="demande-annuler">Annuler</button>
+        <button type="submit" class="bouton bouton--primaire">Envoyer la demande</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===================== v2 : messagerie interne ===================== -->
+  <dialog class="fenetre fenetre--messagerie" id="fenetre-messagerie" aria-labelledby="titre-messagerie">
+    <div class="fenetre__entete">
+      <div>
+        <h2 class="panneau__titre" id="titre-messagerie">Messages</h2>
+        <p class="panneau__info" id="info-messagerie"></p>
+      </div>
+      <button type="button" class="bouton-icone" id="messagerie-fermer" aria-label="Fermer">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="messagerie">
+      <ul class="messagerie__liste" id="liste-conversations" aria-label="Conversations"></ul>
+      <section class="conversation" id="conversation" aria-live="polite">
+        <p class="conversation__vide">Choisissez une conversation.</p>
+      </section>
     </div>
   </dialog>
 
