@@ -382,6 +382,8 @@ async function chargerRisques() {
 function afficherTout() {
   afficherListe();
   afficherTableauDeBord();
+  // v2 : l'indicateur « écarts d'audit ouverts » dépend du registre (tableau-de-bord.js)
+  if (typeof afficherTableauConformite === 'function') afficherTableauConformite();
 }
 
 // Redessine le tableau et le compteur avec les filtres en cours.
@@ -443,6 +445,19 @@ function afficherEtatVide() {
 
 // Cellule de texte secondaire, coupée avec « … » si elle est trop longue.
 // data-label sert d'intitulé quand le tableau s'affiche en cartes sur mobile.
+// v2 : mesure de traitement + avancement du plan d'action (ex. « Plan : 1 / 3 »).
+function creerCelluleMesure(risque) {
+  const cellule = creerCellule(risque.mesure, 'Mesure', 'cellule-secondaire cellule-mesure');
+  const total = enNombre(risque.nb_actions) ?? 0;
+  if (total > 0) {
+    const faites = enNombre(risque.nb_actions_terminees) ?? 0;
+    const plan = creerElement('span', `plan-liste${faites === total ? ' plan-liste--fini' : ''}`, `Plan : ${faites} / ${pluriel(total, 'action')}`);
+    plan.title = `${faites} action(s) terminée(s) sur ${total}`;
+    cellule.append(plan);
+  }
+  return cellule;
+}
+
 function creerCellule(valeur, intitule, classe = 'cellule-secondaire') {
   const cellule = creerElement('td', classe, texteOuTiret(valeur));
   cellule.title = texteOuTiret(valeur);
@@ -485,6 +500,13 @@ function creerLigne(risque) {
     creerElement('span', 'calcul', `P${texteOuTiret(risque.probabilite)} × I${texteOuTiret(risque.impact)}`),
   );
   celluleCriticite.dataset.label = 'Criticité';
+  // v2 : criticité résiduelle (après le plan d'action), si elle a été évaluée
+  const residuelle = enNombre(risque.criticite_residuelle);
+  if (residuelle !== null) {
+    const bloc = creerElement('span', `residuel-liste residuel-liste--${niveauDe(residuelle)}`, `→ ${residuelle} résiduel`);
+    bloc.title = `Risque résiduel après traitement : P${risque.probabilite_residuelle} × I${risque.impact_residuel} = ${residuelle}`;
+    celluleCriticite.append(bloc);
+  }
 
   const celluleStatut = creerElement('td', '', creerStatut(risque.statut));
   celluleStatut.dataset.label = 'Statut';
@@ -496,7 +518,7 @@ function creerLigne(risque) {
     celluleCriticite,
     celluleStatut,
     creerCellule(risque.proprietaire, 'Propriétaire'),
-    creerCellule(risque.mesure, 'Mesure', 'cellule-secondaire cellule-mesure'),
+    creerCelluleMesure(risque),
     creerCelluleEcheance(risque),
     creerCellule(formaterDate(risque.date_creation), 'Créé le', 'cellule-date'),
     creerCelluleActions(risque),
@@ -904,7 +926,12 @@ function ouvrirFormulaire(risque = null) {
     // Pour un groupe de boutons radio, .value coche le bouton qui a cette valeur.
     formulaire.elements.probabilite.value = String(risque.probabilite ?? '');
     formulaire.elements.impact.value = String(risque.impact ?? '');
+    formulaire.elements.probabilite_residuelle.value = String(risque.probabilite_residuelle ?? '');
+    formulaire.elements.impact_residuel.value = String(risque.impact_residuel ?? '');
   }
+
+  // v2 : plan d'action du risque (plans.js)
+  afficherPlanAction(risque);
 
   effacerErreurs();
   majApercu();
@@ -949,6 +976,7 @@ function majApercu() {
   }
 
   majEcheanceConseillee(complet ? Number(probabilite) * Number(impact) : null);
+  majResiduel(complet ? Number(probabilite) * Number(impact) : null);
 
   // Conseil (non bloquant) : un risque élevé sans mesure de traitement.
   const eleve = complet && Number(probabilite) * Number(impact) >= SEUIL_ELEVE;
@@ -977,6 +1005,30 @@ function majEcheanceConseillee(criticite) {
   bouton.dataset.date = conseillee;
 }
 
+// v2 : compare la criticité résiduelle à la criticité initiale dans le formulaire.
+function majResiduel(initiale) {
+  const zone = $('residuel-comparaison');
+  const p = formulaire.elements.probabilite_residuelle.value;
+  const i = formulaire.elements.impact_residuel.value;
+  if (!p || !i) {
+    zone.replaceChildren(p || i ? 'Choisissez les deux notes.' : '');
+    return;
+  }
+  const residuelle = Number(p) * Number(i);
+  const contenu = ['= ', creerBadge(residuelle)];
+  if (initiale !== null) {
+    const ecart = residuelle - initiale;
+    contenu.push(
+      creerElement(
+        'span',
+        ecart <= 0 ? 'residuel__gain' : 'residuel__alerte',
+        ecart < 0 ? ` ${ecart} par rapport au risque initial` : ecart === 0 ? ' inchangé' : ` +${ecart} : plus élevé que le risque initial`,
+      ),
+    );
+  }
+  zone.replaceChildren(...contenu);
+}
+
 // Lit le formulaire. Les clés de l'objet sont les noms des colonnes de la table.
 function lireFormulaire() {
   const donnees = Object.fromEntries(new FormData(formulaire));
@@ -998,6 +1050,9 @@ function validerFormulaire(donnees) {
   if (!estNoteValide(donnees.probabilite)) erreurs.probabilite = 'Choisissez une probabilité de 1 à 5.';
   if (!estNoteValide(donnees.impact)) erreurs.impact = 'Choisissez un impact de 1 à 5.';
   if (!donnees.echeance) erreurs.echeance = "Choisissez une échéance de traitement.";
+  if (Boolean(donnees.probabilite_residuelle) !== Boolean(donnees.impact_residuel)) {
+    erreurs.probabilite_residuelle = 'Pour le risque résiduel, choisissez la probabilité et l’impact (ou aucun des deux).';
+  }
   return erreurs;
 }
 
@@ -1061,6 +1116,9 @@ async function enregistrerRisque(evenement) {
   // L'API attend des nombres entiers pour les deux notes.
   donnees.probabilite = Number(donnees.probabilite);
   donnees.impact = Number(donnees.impact);
+  // v2 : risque résiduel facultatif, envoyé en nombre ou null
+  donnees.probabilite_residuelle = donnees.probabilite_residuelle ? Number(donnees.probabilite_residuelle) : null;
+  donnees.impact_residuel = donnees.impact_residuel ? Number(donnees.impact_residuel) : null;
 
   effacerErreurs();
   verrouillerFormulaire(true);
@@ -1251,6 +1309,8 @@ function demarrer() {
   formulaire.addEventListener('submit', enregistrerRisque);
   formulaire.addEventListener('input', effacerErreurChamp);
   formulaire.elements.mesure.addEventListener('input', majApercu);
+  formulaire.elements.probabilite_residuelle.addEventListener('change', majApercu);
+  formulaire.elements.impact_residuel.addEventListener('change', majApercu);
   // v2 : une date choisie à la main n'est plus remplacée par la date conseillée.
   formulaire.elements.echeance.addEventListener('input', () => {
     echeanceAutomatique = false;
