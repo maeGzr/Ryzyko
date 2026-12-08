@@ -29,6 +29,12 @@ const colonnes = db.prepare('PRAGMA table_info(risques)').all().map((c) => c.nam
 if (!colonnes.includes('echeance')) {
   db.exec('ALTER TABLE risques ADD COLUMN echeance TEXT');
 }
+// v2 : un risque peut venir d'un écart d'audit. audit_id = dernier audit qui l'a
+// relevé ; origine = « entreprise|référentiel|contrôle » (entreprise en minuscules),
+// qui sert à ne pas créer deux fois le même risque quand on refait l'audit.
+if (!colonnes.includes('audit_id')) db.exec('ALTER TABLE risques ADD COLUMN audit_id INTEGER');
+if (!colonnes.includes('origine')) db.exec('ALTER TABLE risques ADD COLUMN origine TEXT');
+
 db.exec(`
   UPDATE risques SET echeance = date(date_creation, '+' ||
     CASE WHEN probabilite * impact >= 15 THEN 30

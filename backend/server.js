@@ -11,21 +11,8 @@ const PORT = process.env.PORT || 3000;
 const CATEGORIES = ['Technique', 'Humain', 'Juridique', 'Financier'];
 const STATUTS = ['Identifié', 'En traitement', 'Maîtrisé', 'Accepté'];
 
-// v2 : délai de traitement selon la dangerosité (criticité = probabilité × impact).
-// Élevé (15 à 25) : 30 jours · Moyen (7 à 14) : 90 jours · Faible (1 à 6) : 180 jours.
-// Mêmes délais dans db.js (risques existants) et dans frontend/app.js (suggestion).
-function delaiTraitement(criticite) {
-  if (criticite >= 15) return 30;
-  if (criticite >= 7) return 90;
-  return 180;
-}
-
-// Date du jour + nbJours, au format AAAA-MM-JJ (heure locale du serveur).
-function dansNJours(nbJours) {
-  const d = new Date();
-  d.setDate(d.getDate() + nbJours);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
+// v2 : délai de traitement selon la dangerosité (voir delais.js)
+const { delaiTraitement, dansNJours } = require('./delais');
 
 // Vérifie qu'une chaîne est une vraie date AAAA-MM-JJ (refuse 2026-02-30).
 function estDateValide(texte) {

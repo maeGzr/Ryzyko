@@ -13,13 +13,17 @@
 //   niveau         « Conforme » (80 et plus), « Partiellement conforme » (50 à 79),
 //                  « Non conforme » (moins de 50)
 //   prochain_audit date de l'audit + 6 mois
+//   risques        (POST et PUT) bilan des risques créés, rouverts, maîtrisés ou
+//                  suivis dans le registre ; envoyer "creer_risques": false pour ne
+//                  pas toucher au registre
 //   rappel         « a_jour », « bientot » (30 jours ou moins), « depasse », ou
 //                  « remplace » quand un audit plus récent existe pour la même
 //                  entreprise et le même référentiel
 // ----------------------------------------------------------------------------
 const express = require('express');
 const db = require('./db');
-const { REFERENTIELS, STATUTS_CONTROLE, controlesDe } = require('./referentiels');
+const { REFERENTIELS, STATUTS_CONTROLE, controlesDe, migrerReponses, trouverControle } = require('./referentiels');
+const { delaiTraitement, dansNJours } = require('./delais');
 
 const router = express.Router();
 
@@ -122,6 +126,80 @@ function valider(body) {
   };
 }
 
+// --- Écarts d'audit -> registre des risques --------------------------------
+// Un contrôle « non conforme » ou « partiel » devient un risque du registre
+// (et apparaît donc dans la matrice). Valeurs par défaut :
+//   non conforme : probabilité 4 × impact 4 = 16 (élevé, échéance à 30 jours)
+//   partiel      : probabilité 3 × impact 3 = 9  (moyen, échéance à 90 jours)
+// Pas de doublon : la colonne « origine » (entreprise|référentiel|contrôle)
+// retrouve le risque déjà créé par un audit précédent.
+const EVALUATION_ECART = {
+  non_conforme: { probabilite: 4, impact: 4, texte: 'non conforme' },
+  partiel: { probabilite: 3, impact: 3, texte: 'partiellement conforme' },
+};
+
+function origineDe(entreprise, referentiel, idControle) {
+  return `${entreprise.trim().toLowerCase()}|${referentiel}|${idControle}`;
+}
+
+// Met le registre à jour d'après un audit. Renvoie le bilan des changements.
+// Seul le dernier audit d'une entreprise pour un référentiel modifie le registre :
+// corriger un vieil audit ne doit pas rouvrir des risques déjà traités.
+function synchroniserRisques(auditId, donnees) {
+  const bilan = { crees: 0, rouverts: 0, maitrises: 0, suivis: 0 };
+  if (!idsDerniersAudits().has(Number(auditId))) return bilan;
+
+  const nomRef = REFERENTIELS.find((r) => r.code === donnees.referentiel).nom;
+  const [a, m, j] = donnees.date_audit.split('-');
+  const dateTexte = `${j}/${m}/${a}`;
+  const chercher = db.prepare('SELECT * FROM risques WHERE origine = ? ORDER BY id DESC LIMIT 1');
+  const inserer = db.prepare(
+    `INSERT INTO risques (titre, description, categorie, probabilite, impact, proprietaire, statut, mesure, echeance, audit_id, origine)
+     VALUES (@titre, @description, @categorie, @probabilite, @impact, @proprietaire, 'Identifié', @mesure, @echeance, @audit_id, @origine)`
+  );
+  const lier = db.prepare('UPDATE risques SET audit_id = ? WHERE id = ?');
+  const rouvrir = db.prepare("UPDATE risques SET statut = 'Identifié', echeance = ?, audit_id = ? WHERE id = ?");
+  const maitriser = db.prepare("UPDATE risques SET statut = 'Maîtrisé', audit_id = ? WHERE id = ?");
+
+  for (const [idControle, statut] of Object.entries(JSON.parse(donnees.reponses))) {
+    const origine = origineDe(donnees.entreprise, donnees.referentiel, idControle);
+    const existant = chercher.get(origine);
+    const ecart = EVALUATION_ECART[statut];
+
+    if (ecart) {
+      if (!existant) {
+        const c = trouverControle(donnees.referentiel, idControle);
+        inserer.run({
+          titre: `${donnees.entreprise} · ${c.reference} ${c.libelle}`,
+          description: `Écart relevé par l'audit ${nomRef} du ${dateTexte} : contrôle ${ecart.texte} (${c.section}).`,
+          categorie: c.categorie,
+          probabilite: ecart.probabilite,
+          impact: ecart.impact,
+          proprietaire: donnees.entreprise,
+          mesure: `Mettre en conformité : ${c.libelle}`,
+          echeance: dansNJours(delaiTraitement(ecart.probabilite * ecart.impact)),
+          audit_id: auditId,
+          origine,
+        });
+        bilan.crees += 1;
+      } else if (existant.statut === 'Maîtrisé') {
+        // L'écart est revenu : le risque est rouvert avec une nouvelle échéance.
+        rouvrir.run(dansNJours(delaiTraitement(existant.probabilite * existant.impact)), auditId, existant.id);
+        bilan.rouverts += 1;
+      } else {
+        // Risque déjà au registre (ou accepté) : on le rattache au nouvel audit, sans toucher à ce qu'a saisi l'utilisateur.
+        lier.run(auditId, existant.id);
+        bilan.suivis += 1;
+      }
+    } else if (statut === 'conforme' && existant && ['Identifié', 'En traitement'].includes(existant.statut)) {
+      // Le contrôle est désormais conforme : le risque est considéré comme maîtrisé.
+      maitriser.run(auditId, existant.id);
+      bilan.maitrises += 1;
+    }
+  }
+  return bilan;
+}
+
 // --- Lecture ----------------------------------------------------------------
 
 // Ajoute les champs calculés. « derniers » contient l'id du dernier audit de
@@ -141,7 +219,14 @@ function enrichir(audit, derniers, avecReponses) {
     jours_restants: jours,
     rappel,
   };
-  if (avecReponses) resultat.reponses = JSON.parse(audit.reponses);
+  if (avecReponses) {
+    // Les audits faits avec une ancienne grille gardent leur note ; leurs réponses
+    // sont renommées pour pré-remplir la grille actuelle.
+    const reponses = migrerReponses(JSON.parse(audit.reponses));
+    const actuels = controlesDe(audit.referentiel);
+    resultat.reponses = reponses;
+    resultat.controles_manquants = actuels.filter((id) => !(id in reponses)).length;
+  }
   else delete resultat.reponses;
   return resultat;
 }
@@ -194,13 +279,18 @@ router.post('/audits', (req, res) => {
   const { erreur, donnees } = valider(req.body);
   if (erreur) return res.status(400).json({ erreur });
 
-  const info = db
-    .prepare(
-      `INSERT INTO audits (entreprise, referentiel, date_audit, auditeur, reponses, score, observations)
-       VALUES (@entreprise, @referentiel, @date_audit, @auditeur, @reponses, @score, @observations)`
-    )
-    .run(donnees);
-  res.status(201).json(lireAudit(info.lastInsertRowid));
+  // Audit et risques sont écrits dans une seule transaction : tout ou rien.
+  const enregistrer = db.transaction(() => {
+    const info = db
+      .prepare(
+        `INSERT INTO audits (entreprise, referentiel, date_audit, auditeur, reponses, score, observations)
+         VALUES (@entreprise, @referentiel, @date_audit, @auditeur, @reponses, @score, @observations)`
+      )
+      .run(donnees);
+    const risques = req.body.creer_risques === false ? null : synchroniserRisques(info.lastInsertRowid, donnees);
+    return { ...lireAudit(info.lastInsertRowid), risques };
+  });
+  res.status(201).json(enregistrer());
 });
 
 router.put('/audits/:id', (req, res) => {
@@ -210,17 +300,23 @@ router.put('/audits/:id', (req, res) => {
   const { erreur, donnees } = valider(req.body);
   if (erreur) return res.status(400).json({ erreur });
 
-  db.prepare(
-    `UPDATE audits SET entreprise = @entreprise, referentiel = @referentiel, date_audit = @date_audit,
-       auditeur = @auditeur, reponses = @reponses, score = @score, observations = @observations
-     WHERE id = @id`
-  ).run({ ...donnees, id: req.params.id });
-  res.status(200).json(lireAudit(req.params.id));
+  const enregistrer = db.transaction(() => {
+    db.prepare(
+      `UPDATE audits SET entreprise = @entreprise, referentiel = @referentiel, date_audit = @date_audit,
+         auditeur = @auditeur, reponses = @reponses, score = @score, observations = @observations
+       WHERE id = @id`
+    ).run({ ...donnees, id: req.params.id });
+    const risques = req.body.creer_risques === false ? null : synchroniserRisques(req.params.id, donnees);
+    return { ...lireAudit(req.params.id), risques };
+  });
+  res.status(200).json(enregistrer());
 });
 
 router.delete('/audits/:id', (req, res) => {
   const info = db.prepare('DELETE FROM audits WHERE id = ?').run(req.params.id);
   if (info.changes === 0) return res.status(404).json({ erreur: 'Audit introuvable.' });
+  // Les risques créés par cet audit restent au registre ; seul le lien disparaît.
+  db.prepare('UPDATE risques SET audit_id = NULL WHERE audit_id = ?').run(req.params.id);
   res.status(204).end();
 });
 
