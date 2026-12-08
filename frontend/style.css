@@ -2335,3 +2335,69 @@ input[type="date"] {
     gap: 6px;
   }
 }
+
+
+/* 12. v2 : échéances de traitement ------------------------------------------ */
+
+/* Une colonne de plus pour l'échéance */
+.priorite {
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+}
+
+.priorite__echeance {
+  padding: 1px 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: 99px;
+  color: var(--texte-doux);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.priorite__echeance--proche {
+  color: var(--orange-texte);
+  background: var(--orange-fond);
+}
+
+.priorite__echeance--depasse {
+  color: var(--rouge-texte);
+  background: var(--rouge-fond);
+}
+
+.cellule-echeance {
+  white-space: nowrap;
+}
+
+.echeance--traite {
+  color: var(--texte-doux);
+  text-decoration: line-through;
+  text-decoration-color: rgba(135, 150, 181, 0.5);
+}
+
+.echeance-champ {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.echeance-champ input {
+  flex: 0 1 220px;
+}
+
+.champ__aide {
+  margin-top: 6px;
+  font-size: 0.82rem;
+  color: var(--texte-doux);
+}
+
+@media (max-width: 860px) {
+  .priorite {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+
+  .priorite__echeance {
+    grid-column: 3;
+    justify-self: start;
+  }
+}
