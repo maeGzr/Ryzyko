@@ -4,6 +4,7 @@ const path = require('path');
 const express = require('express');
 const db = require('./db');
 const routesAudits = require('./audits');
+const routesActions = require('./actions');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -30,7 +31,12 @@ app.use(express.static(path.join(__dirname, '..', 'frontend')));
 app.use('/assets', express.static(path.join(__dirname, '..', 'assets')));
 
 // La criticité n'est pas stockée : elle est calculée à chaque lecture
-const SELECT = 'SELECT *, probabilite * impact AS criticite FROM risques';
+// v2 : on ajoute la criticité résiduelle et l'avancement du plan d'action.
+const SELECT = `SELECT r.*, r.probabilite * r.impact AS criticite,
+    r.probabilite_residuelle * r.impact_residuel AS criticite_residuelle,
+    (SELECT COUNT(*) FROM actions a WHERE a.risque_id = r.id) AS nb_actions,
+    (SELECT COUNT(*) FROM actions a WHERE a.risque_id = r.id AND a.statut = 'Terminée') AS nb_actions_terminees
+  FROM risques r`;
 
 // Valide le body. Renvoie { erreur } ou { donnees } (données nettoyées).
 function valider(body) {
@@ -52,6 +58,18 @@ function valider(body) {
     return { erreur: 'Statut invalide (' + STATUTS.join(', ') + ').' };
   }
 
+  // v2 : risque résiduel facultatif (les deux notes, ou aucune).
+  const residuel = {};
+  for (const [cle, libelle] of [['probabilite_residuelle', 'La probabilité résiduelle'], ['impact_residuel', "L'impact résiduel"]]) {
+    const v = b[cle];
+    if (v === undefined || v === null || v === '') residuel[cle] = null;
+    else if (!Number.isInteger(v) || v < 1 || v > 5) return { erreur: `${libelle} doit être un entier entre 1 et 5.` };
+    else residuel[cle] = v;
+  }
+  if ((residuel.probabilite_residuelle === null) !== (residuel.impact_residuel === null)) {
+    return { erreur: 'Le risque résiduel demande une probabilité et un impact.' };
+  }
+
   // Échéance : facultative. Absente ou vide, elle est calculée selon la criticité.
   let echeance = b.echeance;
   if (echeance === undefined || echeance === null || echeance === '') {
@@ -71,18 +89,19 @@ function valider(body) {
       statut,
       mesure: b.mesure || null,
       echeance,
+      ...residuel,
     },
   };
 }
 
 // GET /api/risques : liste
 app.get('/api/risques', (req, res) => {
-  res.status(200).json(db.prepare(SELECT + ' ORDER BY id').all());
+  res.status(200).json(db.prepare(SELECT + ' ORDER BY r.id').all());
 });
 
 // GET /api/risques/:id : un risque
 app.get('/api/risques/:id', (req, res) => {
-  const risque = db.prepare(SELECT + ' WHERE id = ?').get(req.params.id);
+  const risque = db.prepare(SELECT + ' WHERE r.id = ?').get(req.params.id);
   if (!risque) return res.status(404).json({ erreur: 'Risque introuvable.' });
   res.status(200).json(risque);
 });
@@ -94,12 +113,14 @@ app.post('/api/risques', (req, res) => {
 
   const info = db
     .prepare(
-      `INSERT INTO risques (titre, description, categorie, probabilite, impact, proprietaire, statut, mesure, echeance)
-       VALUES (@titre, @description, @categorie, @probabilite, @impact, @proprietaire, @statut, @mesure, @echeance)`
+      `INSERT INTO risques (titre, description, categorie, probabilite, impact, proprietaire, statut, mesure, echeance,
+         probabilite_residuelle, impact_residuel)
+       VALUES (@titre, @description, @categorie, @probabilite, @impact, @proprietaire, @statut, @mesure, @echeance,
+         @probabilite_residuelle, @impact_residuel)`
     )
     .run(donnees);
 
-  const cree = db.prepare(SELECT + ' WHERE id = ?').get(info.lastInsertRowid);
+  const cree = db.prepare(SELECT + ' WHERE r.id = ?').get(info.lastInsertRowid);
   res.status(201).json(cree);
 });
 
@@ -114,22 +135,27 @@ app.put('/api/risques/:id', (req, res) => {
   db.prepare(
     `UPDATE risques SET titre = @titre, description = @description, categorie = @categorie,
        probabilite = @probabilite, impact = @impact, proprietaire = @proprietaire,
-       statut = @statut, mesure = @mesure, echeance = @echeance
+       statut = @statut, mesure = @mesure, echeance = @echeance,
+       probabilite_residuelle = @probabilite_residuelle, impact_residuel = @impact_residuel
      WHERE id = @id`
   ).run({ ...donnees, id: req.params.id });
 
-  res.status(200).json(db.prepare(SELECT + ' WHERE id = ?').get(req.params.id));
+  res.status(200).json(db.prepare(SELECT + ' WHERE r.id = ?').get(req.params.id));
 });
 
 // DELETE /api/risques/:id : suppression
 app.delete('/api/risques/:id', (req, res) => {
   const info = db.prepare('DELETE FROM risques WHERE id = ?').run(req.params.id);
   if (info.changes === 0) return res.status(404).json({ erreur: 'Risque introuvable.' });
+  // v2 : le plan d'action du risque disparaît avec lui.
+  db.prepare('DELETE FROM actions WHERE risque_id = ?').run(req.params.id);
   res.status(204).end();
 });
 
 // v2 : audits de conformité NIS2 / ISO 27001 (voir audits.js)
 app.use('/api', routesAudits);
+// v2 : plans d'action des risques (voir actions.js)
+app.use('/api', routesActions);
 
 app.listen(PORT, () => {
   console.log('Ryzyko disponible sur http://localhost:' + PORT);

@@ -61,4 +61,44 @@ db.exec(`
   )
 `);
 
+// v2 : risque résiduel (probabilité et impact une fois les actions réalisées).
+// Facultatifs : NULL tant que l'utilisateur ne les a pas évalués.
+const colonnesRisques = db.prepare('PRAGMA table_info(risques)').all().map((c) => c.name);
+if (!colonnesRisques.includes('probabilite_residuelle')) {
+  db.exec('ALTER TABLE risques ADD COLUMN probabilite_residuelle INTEGER CHECK (probabilite_residuelle BETWEEN 1 AND 5)');
+}
+if (!colonnesRisques.includes('impact_residuel')) {
+  db.exec('ALTER TABLE risques ADD COLUMN impact_residuel INTEGER CHECK (impact_residuel BETWEEN 1 AND 5)');
+}
+
+// v2 : plan d'action d'un risque (plusieurs actions par risque).
+db.exec(`
+  CREATE TABLE IF NOT EXISTS actions (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    risque_id     INTEGER NOT NULL,
+    titre         TEXT NOT NULL,
+    responsable   TEXT,
+    echeance      TEXT,
+    statut        TEXT NOT NULL DEFAULT 'À faire' CHECK (statut IN ('À faire','En cours','Terminée')),
+    date_creation TEXT NOT NULL DEFAULT (date('now'))
+  )
+`);
+
+// v2 : preuves d'audit, une par contrôle d'un audit (commentaire et pièce jointe).
+// Le fichier est enregistré dans backend/uploads/ sous un nom aléatoire (fichier_chemin) ;
+// fichier_nom garde le nom d'origine pour le téléchargement.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS preuves (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    audit_id       INTEGER NOT NULL,
+    controle_id    TEXT NOT NULL,
+    commentaire    TEXT,
+    fichier_nom    TEXT,
+    fichier_chemin TEXT,
+    auditeur       TEXT,
+    date_maj       TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (audit_id, controle_id)
+  )
+`);
+
 module.exports = db;
