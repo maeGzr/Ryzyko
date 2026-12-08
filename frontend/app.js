@@ -761,7 +761,7 @@ function afficherPriorites() {
   const liste = $('priorites');
   const aTraiter = risques
     .filter((r) => !STATUTS_TRAITES.includes(r.statut))
-    .sort((a, b) => criticiteDe(b) - criticiteDe(a) || a.id - b.id)
+    .sort((a, b) => criticiteActuelle(b) - criticiteActuelle(a) || a.id - b.id) // v2 : niveau actuel (résiduel s'il existe)
     .slice(0, 5);
 
   if (aTraiter.length === 0) {
@@ -776,7 +776,7 @@ function afficherPriorites() {
       const bouton = creerElement(
         'button',
         'priorite',
-        creerBadge(criticiteDe(risque)),
+        creerBadge(criticiteActuelle(risque)),
         creerElement('span', 'priorite__titre', texteOuTiret(risque.titre)),
         creerElement('span', 'priorite__proprietaire', risque.proprietaire || 'Sans propriétaire'),
       );
@@ -1336,13 +1336,14 @@ function demarrer() {
   formulaire.addEventListener('input', effacerErreurChamp);
   formulaire.elements.mesure.addEventListener('input', majApercu);
   formulaire.elements.probabilite_residuelle.addEventListener('change', majApercu);
-  // v2 : passer un risque à « Maîtrisé » propose un risque résiduel 1 × 1 (vert)
-  // s'il n'y en a pas encore ; on peut l'ajuster avant d'enregistrer.
+  // v2 : passer un risque à « Maîtrisé » propose un risque résiduel s'il n'y en a
+  // pas encore : probabilité 1 (la mesure est en place), même impact (l'incident
+  // serait aussi grave s'il arrivait). On peut l'ajuster avant d'enregistrer.
   formulaire.elements.statut.addEventListener('change', () => {
     const champs = formulaire.elements;
     if (champs.statut.value !== 'Maîtrisé' || champs.probabilite_residuelle.value || champs.impact_residuel.value) return;
     champs.probabilite_residuelle.value = '1';
-    champs.impact_residuel.value = '1';
+    champs.impact_residuel.value = champs.impact.value || '1';
     majApercu();
   });
   formulaire.elements.impact_residuel.addEventListener('change', majApercu);

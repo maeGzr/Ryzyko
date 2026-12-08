@@ -52,7 +52,7 @@ Ouvrir ensuite **http://localhost:3000** dans un navigateur, puis se connecter a
 ```
 ryzyko/
 ├── assets/      logo.png, captures d'écran (liste, formulaire, audits)
-├── backend/     server.js, db.js, auth.js, messagerie.js, audits.js, actions.js, referentiels.js, delais.js, package.json, .env.example
+├── backend/     server.js, db.js, auth.js, messagerie.js, audits.js, evaluations.js, actions.js, referentiels.js, delais.js, package.json, .env.example
 │                uploads/ (pièces jointes des audits, créé au besoin, ignoré par Git)
 ├── frontend/    index.html, style.css, session.js, app.js, audits.js, plans.js, tableau-de-bord.js, comptes.js, messagerie.js,
 │                connexion.html, connexion.js, rapport.html, rapport.css, rapport.js
@@ -260,17 +260,21 @@ Chaque risque reçoit une **échéance de traitement** qui dépend de sa critici
 
 ## 8. Version 2 : les écarts d'audit deviennent des risques
 
-Quand un audit est enregistré, chaque contrôle **non conforme** ou **partiel** devient un risque du registre, et apparaît donc dans la **matrice** :
+Quand un audit est enregistré, chaque contrôle **non conforme** ou **partiel** devient un risque du registre, et apparaît donc dans la **matrice**. Chaque contrôle a sa propre note **probabilité × impact** (fichier `backend/evaluations.js`), selon la gravité réelle de l'écart : une absence de sauvegardes, de contrôle d'accès ou d'authentification multifacteur vaut 4 × 5 ; une gestion des incidents absente 3 × 5 ; une documentation ou une communication incomplète 2 × 2. La note est ensuite modulée par la réponse :
 
-| Réponse au contrôle | Probabilité × impact | Criticité | Échéance |
+| Réponse au contrôle | Probabilité × impact | Exemple : sauvegardes | Exemple : documentation |
 |---|---|---|---|
-| Non conforme | 4 × 4 | 16, élevée | 30 jours |
-| Partiel | 3 × 3 | 9, moyenne | 90 jours |
+| Non conforme | note du contrôle | 4 × 5 = 20, élevé | 2 × 2 = 4, faible |
+| Partiel | probabilité − 1, même impact | 3 × 5 = 15, élevé | 1 × 2 = 2, faible |
+| Conforme (après correction) | risque résiduel 1 × impact | 1 × 5 = 5, faible | 1 × 2 = 2, faible |
+
+L'échéance suit la criticité (30, 90 ou 180 jours, voir section 7). Ces notes sont une proposition de départ, à ajuster par l'équipe dans `evaluations.js`.
 
 - Le risque reprend l'entreprise, la référence et l'intitulé du contrôle (ex. « Transports Martin · A.8.13 Sauvegarde des informations »), la catégorie de sa section (Juridique, Humain ou Technique) et une mesure « Mettre en conformité : … ». Il porte la pastille **Audit NIS2** ou **Audit ISO 27001** dans la liste, et un filtre « Écarts d'audit / Saisis à la main » permet de les isoler.
 - **Pas de doublon** : la colonne `origine` (entreprise, référentiel, contrôle) retrouve le risque déjà créé quand on refait l'audit. Si l'écart persiste, le risque existant est simplement rattaché au nouvel audit ; s'il avait été marqué Maîtrisé, il est **rouvert** avec une nouvelle échéance ; si le contrôle est devenu **conforme**, le risque passe en **Maîtrisé**.
-- **Place dans la matrice** : le risque garde son évaluation de départ, et son **risque résiduel** suit le dernier audit. Un contrôle redevenu conforme passe le risque en Maîtrisé avec un résiduel **1 × 1** : il descend dans la case verte. Un non-conforme devenu partiel passe à **3 × 3** (orange). La matrice et les cartes Élevés / Moyens / Faibles placent chaque risque selon son risque résiduel quand il existe, sinon selon son évaluation de départ.
-- Passer à la main un risque en **Maîtrisé** propose aussi un résiduel 1 × 1 s'il n'y en a pas, qu'on peut ajuster avant d'enregistrer.
+- **Place dans la matrice** : le risque garde son évaluation de départ, et son **risque résiduel** suit le dernier audit. Un contrôle redevenu conforme passe le risque en Maîtrisé avec un résiduel **1 × impact** : il descend dans la ligne verte du bas, à la colonne de son impact. Un non-conforme devenu partiel perd un point de probabilité. La matrice et les cartes Élevés / Moyens / Faibles placent chaque risque selon son risque résiduel quand il existe, sinon selon son évaluation de départ.
+- Passer à la main un risque en **Maîtrisé** propose aussi un résiduel 1 × impact s'il n'y en a pas, qu'on peut ajuster avant d'enregistrer.
+- Les risques créés avant ce changement (tous en 4 × 4 ou 3 × 3) sont **recalés une fois** au démarrage du serveur (table `migrations`) ; un risque réévalué à la main garde ses notes.
 - Seul le dernier audit d'une entreprise pour un référentiel modifie le registre : corriger un vieil audit ne rouvre rien.
 - La case « Ajouter les écarts au registre des risques » (cochée par défaut) permet de ne pas toucher au registre. Supprimer un audit garde ses risques.
 - Les audits faits avec la première grille (plus courte) gardent leur note ; à la réouverture, leurs réponses sont reprises et il reste les nouveaux contrôles à évaluer.
