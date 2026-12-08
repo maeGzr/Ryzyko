@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rapport d'audit – Ryzyko</title>
+  <!-- v2 : rapport d'audit imprimable. « Imprimer » puis « Enregistrer au format PDF »
+       dans le navigateur donne le PDF à remettre à l'entreprise. -->
+  <link rel="stylesheet" href="rapport.css">
+  <script src="rapport.js" defer></script>
+</head>
+<body>
+  <div class="barre" role="toolbar" aria-label="Actions du rapport">
+    <a class="barre__lien" href="/">← Retour à Ryzyko</a>
+    <button type="button" class="barre__bouton" id="bouton-imprimer">Imprimer / enregistrer en PDF</button>
+  </div>
+  <main class="page" id="rapport" aria-live="polite">
+    <p class="chargement">Chargement du rapport…</p>
+  </main>
+</body>
+</html>

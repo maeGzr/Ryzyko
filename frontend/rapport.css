@@ -1,0 +1,415 @@
+/* Ryzyko – rapport.css (v2 : rapport d'audit imprimable)
+   Thème clair, pensé pour l'impression A4 et l'export PDF. */
+
+:root {
+  --encre: #111827;
+  --texte: #374151;
+  --doux: #6b7280;
+  --trait: #e5e7eb;
+  --fond-doux: #f6f7f9;
+  --accent: #1d4ed8;
+  --vert: #047857;
+  --vert-fond: #ecfdf5;
+  --orange: #b45309;
+  --orange-fond: #fffbeb;
+  --rouge: #b91c1c;
+  --rouge-fond: #fef2f2;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  color: var(--texte);
+  background: #e9ecf1;
+}
+
+.barre {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 20px;
+  background: #0a0f1c;
+}
+
+.barre__lien {
+  color: #a3c6ff;
+  text-decoration: none;
+}
+
+.barre__bouton {
+  padding: 8px 16px;
+  font: inherit;
+  font-weight: 600;
+  color: #0a0f1c;
+  background: #6ea8ff;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.page {
+  max-width: 210mm;
+  margin: 24px auto;
+  padding: 18mm 16mm;
+  background: #fff;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+}
+
+.chargement,
+.erreur {
+  text-align: center;
+  color: var(--doux);
+}
+
+.erreur {
+  color: var(--rouge);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  color: var(--encre);
+  line-height: 1.25;
+}
+
+h1 {
+  font-size: 1.6rem;
+}
+
+h2 {
+  margin: 26px 0 10px;
+  padding-bottom: 6px;
+  font-size: 1.1rem;
+  border-bottom: 2px solid var(--encre);
+}
+
+h3 {
+  font-size: 0.95rem;
+}
+
+.entete {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.entete__logo {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+}
+
+.entete__sur-titre {
+  margin: 0 0 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--doux);
+}
+
+.infos {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 18px 0 0;
+  padding: 12px 14px;
+  background: var(--fond-doux);
+  border-radius: 8px;
+}
+
+.infos dt {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--doux);
+}
+
+.infos dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  color: var(--encre);
+}
+
+.synthese {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 22px;
+  align-items: center;
+}
+
+.note {
+  padding: 16px;
+  text-align: center;
+  border: 2px solid currentColor;
+  border-radius: 12px;
+}
+
+.note__valeur {
+  display: block;
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.note__niveau {
+  font-weight: 700;
+}
+
+.niveau--faible {
+  color: var(--vert);
+}
+
+.niveau--moyen {
+  color: var(--orange);
+}
+
+.niveau--eleve {
+  color: var(--rouge);
+}
+
+.compteurs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.compteur {
+  padding: 8px 10px;
+  border: 1px solid var(--trait);
+  border-radius: 8px;
+}
+
+.compteur strong {
+  display: block;
+  font-size: 1.3rem;
+  color: var(--encre);
+}
+
+.compteur span {
+  font-size: 0.78rem;
+  color: var(--doux);
+}
+
+.sections {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.section {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 70px 70px;
+  gap: 10px;
+  align-items: center;
+  font-size: 0.85rem;
+}
+
+.section__piste {
+  height: 8px;
+  background: var(--trait);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.section__barre {
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: currentColor;
+}
+
+.section__note {
+  font-weight: 700;
+  text-align: right;
+}
+
+.section__ecarts {
+  font-size: 0.78rem;
+  text-align: right;
+  color: var(--doux);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+th,
+td {
+  padding: 7px 8px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--trait);
+}
+
+th {
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--doux);
+  background: var(--fond-doux);
+}
+
+tr {
+  break-inside: avoid;
+}
+
+.ref {
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.etiquette {
+  display: inline-block;
+  padding: 1px 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  border-radius: 99px;
+}
+
+.etiquette--non_conforme,
+.etiquette--eleve {
+  color: var(--rouge);
+  background: var(--rouge-fond);
+}
+
+.etiquette--partiel,
+.etiquette--moyen {
+  color: var(--orange);
+  background: var(--orange-fond);
+}
+
+.etiquette--faible,
+.etiquette--terminee {
+  color: var(--vert);
+  background: var(--vert-fond);
+}
+
+.etiquette--neutre {
+  color: var(--doux);
+  background: var(--fond-doux);
+}
+
+.preuve {
+  font-size: 0.8rem;
+  color: var(--doux);
+}
+
+.risque {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--trait);
+  border-left: 4px solid var(--doux);
+  border-radius: 8px;
+  break-inside: avoid;
+}
+
+.risque--faible {
+  border-left-color: var(--vert);
+}
+
+.risque--moyen {
+  border-left-color: var(--orange);
+}
+
+.risque--eleve {
+  border-left-color: var(--rouge);
+}
+
+.risque__entete {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.risque__meta {
+  margin: 4px 0 6px;
+  font-size: 0.8rem;
+  color: var(--doux);
+}
+
+.risque table {
+  margin-top: 4px;
+}
+
+.vide {
+  color: var(--doux);
+  font-style: italic;
+}
+
+.observations {
+  white-space: pre-wrap;
+}
+
+.pied {
+  margin-top: 30px;
+  padding-top: 10px;
+  font-size: 0.75rem;
+  color: var(--doux);
+  border-top: 1px solid var(--trait);
+}
+
+@media (max-width: 700px) {
+  .page {
+    margin: 0;
+    padding: 18px;
+  }
+
+  .infos,
+  .compteurs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .synthese {
+    grid-template-columns: 1fr;
+  }
+}
+
+@page {
+  size: A4;
+  margin: 14mm;
+}
+
+@media print {
+  body {
+    background: #fff;
+  }
+
+  .barre {
+    display: none;
+  }
+
+  .page {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  h2 {
+    break-after: avoid;
+  }
+
+  /* Les couleurs (notes, étiquettes) sont gardées à l'impression */
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
