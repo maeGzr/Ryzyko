@@ -136,18 +136,67 @@ function valider(body) {
 
 // --- Écarts d'audit -> registre des risques --------------------------------
 // Un contrôle « non conforme » ou « partiel » devient un risque du registre
-// (et apparaît donc dans la matrice). Valeurs par défaut :
-//   non conforme : probabilité 4 × impact 4 = 16 (élevé, échéance à 30 jours)
-//   partiel      : probabilité 3 × impact 3 = 9  (moyen, échéance à 90 jours)
+// (et apparaît donc dans la matrice). Sa probabilité et son impact dépendent du
+// contrôle (une absence de sauvegardes est plus grave qu'une documentation
+// incomplète) et de la réponse : voir evaluations.js.
 // Pas de doublon : la colonne « origine » (entreprise|référentiel|contrôle)
 // retrouve le risque déjà créé par un audit précédent.
-const EVALUATION_ECART = {
-  non_conforme: { probabilite: 4, impact: 4, texte: 'non conforme' },
-  partiel: { probabilite: 3, impact: 3, texte: 'partiellement conforme' },
-};
+const { evaluerEcart } = require('./evaluations');
+const TEXTE_ECART = { non_conforme: 'non conforme', partiel: 'partiellement conforme' };
+
+// Résiduel à enregistrer : l'évaluation de l'audit, ou rien si elle est égale à
+// l'évaluation de départ (le risque est alors placé selon celle-ci).
+function residuelSiDifferent(risque, evaluation) {
+  const identique = risque.probabilite === evaluation.probabilite && risque.impact === evaluation.impact;
+  return identique ? [null, null] : [evaluation.probabilite, evaluation.impact];
+}
 
 function origineDe(entreprise, referentiel, idControle) {
   return `${entreprise.trim().toLowerCase()}|${referentiel}|${idControle}`;
+}
+
+// --- Recalage des risques créés avant evaluations.js (une seule fois) ---------
+// Ils étaient tous en 4 × 4 (non conforme) ou 3 × 3 (partiel), et un risque
+// maîtrisé gardait sa case orange ou rouge. On recalcule, pour chaque risque
+// issu d'un audit, l'évaluation de départ (d'après la réponse notée dans sa
+// description) et le risque résiduel (d'après la réponse du dernier audit).
+// Un risque que l'utilisateur a réévalué à la main (autre note que 4×4 / 3×3)
+// garde son évaluation de départ. La table migrations retient que c'est fait.
+db.exec('CREATE TABLE IF NOT EXISTS migrations (nom TEXT PRIMARY KEY, date TEXT NOT NULL DEFAULT (datetime(\'now\')))');
+function recalerRisquesDAudit() {
+  const NOM = 'evaluation-par-controle';
+  if (db.prepare('SELECT 1 FROM migrations WHERE nom = ?').get(NOM)) return;
+  const derniers = idsDerniersAudits();
+  const reponsesDernierAudit = new Map(); // « entreprise|référentiel » -> réponses
+  for (const a of db.prepare('SELECT * FROM audits').all()) {
+    if (derniers.has(a.id)) reponsesDernierAudit.set(`${a.entreprise.trim().toLowerCase()}|${a.referentiel}`, JSON.parse(a.reponses));
+  }
+  const majDepart = db.prepare('UPDATE risques SET probabilite = ?, impact = ? WHERE id = ?');
+  const majResiduel = db.prepare('UPDATE risques SET probabilite_residuelle = ?, impact_residuel = ? WHERE id = ?');
+  db.transaction(() => {
+    for (const r of db.prepare('SELECT * FROM risques WHERE origine IS NOT NULL').all()) {
+      const [entreprise, referentiel, idControle] = r.origine.split('|');
+      const statutDepart = /partiellement conforme/.test(r.description ?? '') ? 'partiel' : 'non_conforme';
+      const ancien = statutDepart === 'partiel' ? [3, 3] : [4, 4];
+      if (r.probabilite === ancien[0] && r.impact === ancien[1]) {
+        const depart = evaluerEcart(idControle, statutDepart);
+        majDepart.run(depart.probabilite, depart.impact, r.id);
+      }
+      // Le résiduel n'est rempli que s'il est vide : un résiduel saisi à la main est gardé.
+      if (r.statut === 'Accepté' || r.probabilite_residuelle !== null) continue;
+      const reponse = reponsesDernierAudit.get(`${entreprise}|${referentiel}`)?.[idControle];
+      if (r.statut === 'Maîtrisé') {
+        majResiduel.run(1, evaluerEcart(idControle, 'conforme').impact, r.id);
+      } else if (reponse === 'partiel' || reponse === 'non_conforme') {
+        const actuel = evaluerEcart(idControle, reponse);
+        const depart = db.prepare('SELECT probabilite, impact FROM risques WHERE id = ?').get(r.id);
+        if (actuel.probabilite !== depart.probabilite || actuel.impact !== depart.impact) {
+          majResiduel.run(actuel.probabilite, actuel.impact, r.id);
+        }
+      }
+    }
+    db.prepare('INSERT INTO migrations (nom) VALUES (?)').run(NOM);
+  })();
 }
 
 // Met le registre à jour d'après un audit. Renvoie le bilan des changements.
@@ -165,14 +214,23 @@ function synchroniserRisques(auditId, donnees) {
     `INSERT INTO risques (titre, description, categorie, probabilite, impact, proprietaire, statut, mesure, echeance, audit_id, origine)
      VALUES (@titre, @description, @categorie, @probabilite, @impact, @proprietaire, 'Identifié', @mesure, @echeance, @audit_id, @origine)`
   );
-  const lier = db.prepare('UPDATE risques SET audit_id = ? WHERE id = ?');
-  const rouvrir = db.prepare("UPDATE risques SET statut = 'Identifié', echeance = ?, audit_id = ? WHERE id = ?");
-  const maitriser = db.prepare("UPDATE risques SET statut = 'Maîtrisé', audit_id = ? WHERE id = ?");
+  // Le risque résiduel suit le dernier audit : il donne la position actuelle du
+  // risque dans la matrice (l'évaluation de départ reste celle du premier écart).
+  //   écart toujours là -> résiduel = évaluation de l'audit (voir evaluations.js)
+  //   contrôle conforme -> Maîtrisé, résiduel 1 × impact du contrôle (case verte)
+  const lier = db.prepare('UPDATE risques SET audit_id = ?, probabilite_residuelle = ?, impact_residuel = ? WHERE id = ?');
+  const rouvrir = db.prepare(
+    "UPDATE risques SET statut = 'Identifié', echeance = ?, audit_id = ?, probabilite_residuelle = ?, impact_residuel = ? WHERE id = ?"
+  );
+  const maitriser = db.prepare(
+    "UPDATE risques SET statut = 'Maîtrisé', audit_id = ?, probabilite_residuelle = 1, impact_residuel = ? WHERE id = ?"
+  );
+  const lierSeulement = db.prepare('UPDATE risques SET audit_id = ? WHERE id = ?');
 
   for (const [idControle, statut] of Object.entries(JSON.parse(donnees.reponses))) {
     const origine = origineDe(donnees.entreprise, donnees.referentiel, idControle);
     const existant = chercher.get(origine);
-    const ecart = EVALUATION_ECART[statut];
+    const ecart = TEXTE_ECART[statut] ? { ...evaluerEcart(idControle, statut), texte: TEXTE_ECART[statut] } : null;
 
     if (ecart) {
       if (!existant) {
@@ -192,16 +250,22 @@ function synchroniserRisques(auditId, donnees) {
         bilan.crees += 1;
       } else if (existant.statut === 'Maîtrisé') {
         // L'écart est revenu : le risque est rouvert avec une nouvelle échéance.
-        rouvrir.run(dansNJours(delaiTraitement(existant.probabilite * existant.impact)), auditId, existant.id);
+        const [pr, ir] = residuelSiDifferent(existant, ecart);
+        rouvrir.run(dansNJours(delaiTraitement(ecart.probabilite * ecart.impact)), auditId, pr, ir, existant.id);
         bilan.rouverts += 1;
+      } else if (existant.statut === 'Accepté') {
+        // Risque accepté par l'entreprise : on le rattache au nouvel audit sans rien changer d'autre.
+        lierSeulement.run(auditId, existant.id);
+        bilan.suivis += 1;
       } else {
-        // Risque déjà au registre (ou accepté) : on le rattache au nouvel audit, sans toucher à ce qu'a saisi l'utilisateur.
-        lier.run(auditId, existant.id);
+        // Risque déjà au registre : son risque résiduel prend l'évaluation de ce dernier audit
+        // (un non-conforme devenu partiel perd un point de probabilité).
+        lier.run(auditId, ...residuelSiDifferent(existant, ecart), existant.id);
         bilan.suivis += 1;
       }
     } else if (statut === 'conforme' && existant && ['Identifié', 'En traitement'].includes(existant.statut)) {
       // Le contrôle est désormais conforme : le risque est considéré comme maîtrisé.
-      maitriser.run(auditId, existant.id);
+      maitriser.run(auditId, evaluerEcart(idControle, 'conforme').impact, existant.id);
       bilan.maitrises += 1;
     }
   }
@@ -522,5 +586,7 @@ router.get('/audits/:id/rapport', (req, res) => {
     risques,
   });
 });
+
+recalerRisquesDAudit();
 
 module.exports = router;
