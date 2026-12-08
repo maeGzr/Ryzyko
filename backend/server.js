@@ -168,6 +168,8 @@ app.delete('/api/risques/:id', (req, res) => {
 app.use('/api', routesAudits);
 // v2 : plans d'action des risques (voir actions.js)
 app.use('/api', routesActions);
+// v2 : demandes d'audit des clients et messagerie interne (voir messagerie.js)
+app.use('/api', require('./messagerie'));
 
 app.listen(PORT, () => {
   console.log('Ryzyko disponible sur http://localhost:' + PORT);

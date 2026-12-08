@@ -1266,7 +1266,8 @@ function gererRaccourcis(evenement) {
   const fenetreOuverte = document.querySelector('dialog[open]') !== null;
   if (enSaisie || fenetreOuverte || evenement.ctrlKey || evenement.metaKey || evenement.altKey) return;
 
-  if (evenement.key === 'n' || evenement.key === 'N') {
+  // v2 : pas de raccourci « nouveau risque » pour un compte client (lecture seule).
+  if ((evenement.key === 'n' || evenement.key === 'N') && utilisateurConnecte?.role !== 'client') {
     evenement.preventDefault();
     ouvrirFormulaire();
   } else if (evenement.key === '/') {

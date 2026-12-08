@@ -15,6 +15,7 @@
 //   auditeur  lecture et écriture (risques, actions, audits, preuves) ;
 //   client    utilisateur d'une entreprise auditée : lecture seule, et seulement
 //             les audits et les risques de SON entreprise (colonne entreprise).
+//             Il peut seulement demander un audit et écrire dans la messagerie.
 //
 // Gestion des comptes (admin uniquement, voir routesComptes plus bas) :
 //   GET    /api/utilisateurs                    -> liste
@@ -161,7 +162,8 @@ function protegerPages(req, res, next) {
 function protegerApi(req, res, next) {
   const utilisateur = utilisateurDeLaRequete(req);
   if (!utilisateur) return res.status(401).json({ erreur: 'Connectez-vous pour continuer.' });
-  if (utilisateur.role === 'client' && req.method !== 'GET') {
+  // Un client ne peut écrire que dans la messagerie (demandes d'audit et réponses).
+  if (utilisateur.role === 'client' && req.method !== 'GET' && !req.path.startsWith('/demandes')) {
     return res.status(403).json({ erreur: 'Votre compte client est en lecture seule.' });
   }
   req.utilisateur = utilisateur;
