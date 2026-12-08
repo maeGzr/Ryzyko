@@ -52,9 +52,11 @@ Ouvrir ensuite **http://localhost:3000** dans un navigateur.
 ```
 ryzyko/
 ├── assets/      logo.png, captures d'écran (liste, formulaire, audits)
-├── backend/     server.js, db.js, audits.js, referentiels.js, delais.js, package.json, .env.example
-├── frontend/    index.html, style.css, app.js, audits.js
-├── .gitignore   node_modules/, .env, *.db
+├── backend/     server.js, db.js, audits.js, actions.js, referentiels.js, delais.js, package.json, .env.example
+│                uploads/ (pièces jointes des audits, créé au besoin, ignoré par Git)
+├── frontend/    index.html, style.css, app.js, audits.js, plans.js, tableau-de-bord.js,
+│                rapport.html, rapport.css, rapport.js
+├── .gitignore   node_modules/, .env, *.db, backend/uploads/
 └── README.md
 ```
 
@@ -80,6 +82,7 @@ ryzyko/
 | `mesure` | TEXT | Facultatif (mesure de traitement) |
 | `echeance` | TEXT | Échéance de traitement (AAAA-MM-JJ), calculée selon la criticité si elle n'est pas fournie (v2) |
 | `audit_id`, `origine` | INTEGER, TEXT | Remplis quand le risque vient d'un écart d'audit (v2, voir section 8) |
+| `probabilite_residuelle`, `impact_residuel` | INTEGER | Risque résiduel après traitement, de 1 à 5, facultatif (v2, voir section 9) |
 | `date_creation` | TEXT | Automatique |
 
 ### Communication front ↔ API
@@ -275,3 +278,58 @@ Nouvelles colonnes de la table `risques` : `audit_id` (dernier audit qui a relev
 ![Matrice avec les écarts d'audit](assets/capture-ecarts-matrice.png)
 
 ![Risques créés par les audits](assets/capture-ecarts-risques.png)
+
+---
+
+## 9. Version 2 : plans d'action et risque résiduel
+
+Dans la fenêtre **Modifier le risque** :
+
+- **Plan d'action** : chaque risque peut avoir plusieurs actions, avec un **responsable**, une **échéance** et un **statut** (À faire, En cours, Terminée). Chaque action est enregistrée tout de suite. Une action dont l'échéance est passée est signalée en rouge. Dans la liste des risques, la colonne Mesure affiche l'avancement (« Plan : 1 / 3 actions »).
+- **Risque résiduel** : la probabilité et l'impact attendus une fois le plan réalisé. La fenêtre affiche la criticité résiduelle et l'écart avec le risque initial ; la liste l'affiche sous la criticité (« → 4 résiduel »).
+
+| Méthode | Route | Réponse |
+|---|---|---|
+| GET | `/api/risques/:id/actions` | 200 + actions du risque, ou 404 |
+| POST | `/api/risques/:id/actions` | 201 + action créée, 400 ou 404 |
+| PUT | `/api/actions/:id` | 200, 400 ou 404 |
+| DELETE | `/api/actions/:id` | 204 ou 404 |
+
+Table `actions` : `id`, `risque_id`, `titre` (obligatoire), `responsable`, `echeance`, `statut`, `date_creation`. Supprimer un risque supprime son plan d'action. `GET /api/risques` renvoie aussi `criticite_residuelle`, `nb_actions` et `nb_actions_terminees`.
+
+![Plan d'action et risque résiduel](assets/capture-plan-action.png)
+
+## 10. Version 2 : preuves d'audit
+
+Dans la grille d'audit, le bouton trombone de chaque contrôle ouvre sa **preuve** : un **commentaire** (constat, document consulté, personne interrogée) et une **pièce jointe** (10 Mo au plus). Le **nom de l'auditeur** et la date sont enregistrés avec la preuve. Les pièces jointes sont envoyées à l'enregistrement de l'audit.
+
+- Les fichiers sont stockés dans `backend/uploads/` sous un nom aléatoire (le nom d'origine est gardé en base) ; ce dossier est **ignoré par Git**. Ils sont toujours servis en téléchargement.
+- Supprimer un audit supprime ses preuves et leurs fichiers. Un audit refait part sans preuve.
+
+| Méthode | Route | Réponse |
+|---|---|---|
+| PUT | `/api/audits/:id/preuves/:controle/fichier` | 200 + preuve. Corps = fichier brut (`application/octet-stream`), nom d'origine dans l'en-tête `X-Nom-Fichier` |
+| DELETE | `/api/audits/:id/preuves/:controle/fichier` | 204 ou 404 |
+| GET | `/api/preuves/:id/fichier` | le fichier, ou 404 |
+
+Les commentaires sont envoyés avec l'audit (`"commentaires": { "ISO-A8.13": "…" }` dans `POST` et `PUT /api/audits`) ; `GET /api/audits/:id` renvoie `preuves`. Table `preuves` : `audit_id`, `controle_id`, `commentaire`, `fichier_nom`, `fichier_chemin`, `auditeur`, `date_maj`.
+
+![Preuve d'un contrôle](assets/capture-preuve.png)
+
+## 11. Version 2 : rapport d'audit en PDF
+
+Dans le tableau des audits, l'icône **Rapport** ouvre `rapport.html?audit=ID` dans un nouvel onglet : un rapport clair et imprimable avec la note, le nombre de contrôles par réponse, la **note par section**, la liste des **écarts** avec leurs preuves, le **plan d'action** des risques liés (actions, responsables, échéances) et les observations. Le bouton « Imprimer / enregistrer en PDF » ouvre l'impression du navigateur : choisir **Enregistrer au format PDF**. Aucune librairie n'est ajoutée. Les données viennent de `GET /api/audits/:id/rapport`.
+
+![Rapport d'audit](assets/capture-rapport.png)
+
+## 12. Version 2 : tableau de bord de conformité
+
+Au-dessus des audits, un tableau de bord résume la conformité :
+
+- **Indicateurs** : entreprises auditées, note moyenne des derniers audits, audits en retard, écarts d'audit encore ouverts dans le registre.
+- **Évolution de la note** : une courbe par entreprise pour NIS2 ou ISO 27001 (bouton pour changer), avec les seuils 50 % et 80 %.
+- **NIS2 et ISO 27001** : la dernière note de chaque entreprise dans les deux référentiels, côte à côte.
+
+Survoler un point ou une barre affiche le détail ; un clic ouvre l'audit. Les graphiques sont dessinés en SVG, sans librairie ; chaque entreprise garde la même couleur d'un graphique à l'autre, et la palette a été vérifiée pour les personnes daltoniennes.
+
+![Tableau de bord de conformité](assets/capture-tableau-conformite.png)

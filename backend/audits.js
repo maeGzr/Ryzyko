@@ -20,12 +20,19 @@
 //                  « remplace » quand un audit plus récent existe pour la même
 //                  entreprise et le même référentiel
 // ----------------------------------------------------------------------------
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
 const express = require('express');
 const db = require('./db');
 const { REFERENTIELS, STATUTS_CONTROLE, controlesDe, migrerReponses, trouverControle } = require('./referentiels');
 const { delaiTraitement, dansNJours } = require('./delais');
 
 const router = express.Router();
+
+// v2 : pièces jointes des preuves d'audit (dossier ignoré par Git, créé au besoin).
+const DOSSIER_PREUVES = path.join(__dirname, 'uploads');
+const TAILLE_MAX_PREUVE = '10mb';
 
 const INTERVALLE_MOIS = 6;
 const JOURS_ALERTE = 30;
@@ -249,7 +256,86 @@ function idsDerniersAudits() {
 
 function lireAudit(id) {
   const audit = db.prepare('SELECT * FROM audits WHERE id = ?').get(id);
-  return audit ? enrichir(audit, idsDerniersAudits(), true) : null;
+  if (!audit) return null;
+  const resultat = enrichir(audit, idsDerniersAudits(), true);
+  resultat.preuves = lirePreuves(audit.id);
+  return resultat;
+}
+
+// --- Preuves d'audit (v2) ---------------------------------------------------
+// Une preuve par contrôle d'un audit : commentaire, pièce jointe et auditeur.
+
+// { idControle: { id, commentaire, fichier_nom, fichier_url, auditeur, date_maj } }
+function lirePreuves(auditId) {
+  const preuves = {};
+  for (const p of db.prepare('SELECT * FROM preuves WHERE audit_id = ?').all(auditId)) {
+    preuves[p.controle_id] = {
+      id: p.id,
+      commentaire: p.commentaire,
+      fichier_nom: p.fichier_nom,
+      fichier_url: p.fichier_chemin ? `/api/preuves/${p.id}/fichier` : null,
+      auditeur: p.auditeur,
+      date_maj: p.date_maj,
+    };
+  }
+  return preuves;
+}
+
+// Enregistre les commentaires envoyés avec l'audit : { idControle: "texte" }.
+// Un commentaire vide efface la preuve, sauf si elle a une pièce jointe.
+function enregistrerCommentaires(auditId, commentaires, auditeur) {
+  if (!commentaires || typeof commentaires !== 'object') return;
+  const existante = db.prepare('SELECT * FROM preuves WHERE audit_id = ? AND controle_id = ?');
+  for (const [idControle, valeur] of Object.entries(commentaires)) {
+    const texte = typeof valeur === 'string' && valeur.trim() ? valeur.trim().slice(0, 2000) : null;
+    const preuve = existante.get(auditId, idControle);
+    if (!preuve && !texte) continue;
+    if (preuve && !texte && !preuve.fichier_chemin) {
+      db.prepare('DELETE FROM preuves WHERE id = ?').run(preuve.id);
+    } else if (preuve) {
+      if (preuve.commentaire !== texte) {
+        db.prepare("UPDATE preuves SET commentaire = ?, auditeur = ?, date_maj = datetime('now') WHERE id = ?").run(texte, auditeur, preuve.id);
+      }
+    } else {
+      db.prepare('INSERT INTO preuves (audit_id, controle_id, commentaire, auditeur) VALUES (?, ?, ?, ?)').run(auditId, idControle, texte, auditeur);
+    }
+  }
+}
+
+function supprimerFichier(chemin) {
+  if (!chemin) return;
+  // basename : on ne sort jamais du dossier uploads, même avec un nom trafiqué.
+  fs.rm(path.join(DOSSIER_PREUVES, path.basename(chemin)), { force: true }, () => {});
+}
+
+// --- Rapport d'audit (v2) ---------------------------------------------------
+
+// Note de chaque section de la grille pour un audit.
+function notesParSection(code, reponses) {
+  const ref = REFERENTIELS.find((r) => r.code === code);
+  return ref.sections.map((section) => {
+    let points = 0;
+    let applicables = 0;
+    let evalues = 0;
+    let ecarts = 0;
+    for (const c of section.controles) {
+      const statut = reponses[c.id];
+      if (!statut) continue;
+      evalues += 1;
+      if (statut === 'non_conforme' || statut === 'partiel') ecarts += 1;
+      const valeur = STATUTS_CONTROLE[statut];
+      if (valeur === null) continue;
+      points += valeur;
+      applicables += 1;
+    }
+    return {
+      titre: section.titre,
+      total: section.controles.length,
+      evalues,
+      ecarts,
+      score: applicables ? Math.round((points / applicables) * 100) : null,
+    };
+  });
 }
 
 // --- Routes -----------------------------------------------------------------
@@ -287,6 +373,7 @@ router.post('/audits', (req, res) => {
          VALUES (@entreprise, @referentiel, @date_audit, @auditeur, @reponses, @score, @observations)`
       )
       .run(donnees);
+    enregistrerCommentaires(info.lastInsertRowid, req.body.commentaires, donnees.auditeur);
     const risques = req.body.creer_risques === false ? null : synchroniserRisques(info.lastInsertRowid, donnees);
     return { ...lireAudit(info.lastInsertRowid), risques };
   });
@@ -306,6 +393,7 @@ router.put('/audits/:id', (req, res) => {
          auditeur = @auditeur, reponses = @reponses, score = @score, observations = @observations
        WHERE id = @id`
     ).run({ ...donnees, id: req.params.id });
+    enregistrerCommentaires(Number(req.params.id), req.body.commentaires, donnees.auditeur);
     const risques = req.body.creer_risques === false ? null : synchroniserRisques(req.params.id, donnees);
     return { ...lireAudit(req.params.id), risques };
   });
@@ -317,7 +405,118 @@ router.delete('/audits/:id', (req, res) => {
   if (info.changes === 0) return res.status(404).json({ erreur: 'Audit introuvable.' });
   // Les risques créés par cet audit restent au registre ; seul le lien disparaît.
   db.prepare('UPDATE risques SET audit_id = NULL WHERE audit_id = ?').run(req.params.id);
+  // Les preuves de l'audit et leurs fichiers sont supprimés.
+  for (const p of db.prepare('SELECT fichier_chemin FROM preuves WHERE audit_id = ?').all(req.params.id)) {
+    supprimerFichier(p.fichier_chemin);
+  }
+  db.prepare('DELETE FROM preuves WHERE audit_id = ?').run(req.params.id);
   res.status(204).end();
+});
+
+// --- Routes des preuves (v2) -------------------------------------------------
+//   PUT    /api/audits/:id/preuves/:controle/fichier -> 200 + preuve (corps = le fichier brut,
+//          nom d'origine dans l'en-tête X-Nom-Fichier, encodé avec encodeURIComponent)
+//   DELETE /api/audits/:id/preuves/:controle/fichier -> 204
+//   GET    /api/preuves/:id/fichier                  -> le fichier, en téléchargement
+
+router.put(
+  '/audits/:id/preuves/:controle/fichier',
+  express.raw({ type: () => true, limit: TAILLE_MAX_PREUVE }),
+  (req, res) => {
+    const audit = db.prepare('SELECT * FROM audits WHERE id = ?').get(req.params.id);
+    if (!audit) return res.status(404).json({ erreur: 'Audit introuvable.' });
+    if (!controlesDe(audit.referentiel).includes(req.params.controle)) {
+      return res.status(400).json({ erreur: "Ce contrôle n'appartient pas au référentiel de l'audit." });
+    }
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+      return res.status(400).json({ erreur: 'Le fichier est vide.' });
+    }
+
+    let nom = 'preuve';
+    try {
+      nom = decodeURIComponent(req.get('X-Nom-Fichier') || 'preuve');
+    } catch {
+      // nom mal encodé : on garde « preuve »
+    }
+    nom = path.basename(nom).replace(/[\u0000-\u001f"]/g, '').slice(0, 150) || 'preuve';
+    // Nom aléatoire sur le disque : deux preuves ne s'écrasent jamais, et le nom
+    // choisi par l'utilisateur n'est jamais utilisé comme chemin.
+    const extension = path.extname(nom).toLowerCase().replace(/[^.a-z0-9]/g, '').slice(0, 10);
+    const chemin = crypto.randomUUID() + extension;
+    fs.mkdirSync(DOSSIER_PREUVES, { recursive: true });
+    fs.writeFileSync(path.join(DOSSIER_PREUVES, chemin), req.body);
+
+    const preuve = db.prepare('SELECT * FROM preuves WHERE audit_id = ? AND controle_id = ?').get(audit.id, req.params.controle);
+    if (preuve) {
+      supprimerFichier(preuve.fichier_chemin);
+      db.prepare("UPDATE preuves SET fichier_nom = ?, fichier_chemin = ?, auditeur = ?, date_maj = datetime('now') WHERE id = ?")
+        .run(nom, chemin, audit.auditeur, preuve.id);
+    } else {
+      db.prepare('INSERT INTO preuves (audit_id, controle_id, fichier_nom, fichier_chemin, auditeur) VALUES (?, ?, ?, ?, ?)')
+        .run(audit.id, req.params.controle, nom, chemin, audit.auditeur);
+    }
+    res.status(200).json(lirePreuves(audit.id)[req.params.controle]);
+  }
+);
+
+router.delete('/audits/:id/preuves/:controle/fichier', (req, res) => {
+  const preuve = db.prepare('SELECT * FROM preuves WHERE audit_id = ? AND controle_id = ?').get(req.params.id, req.params.controle);
+  if (!preuve || !preuve.fichier_chemin) return res.status(404).json({ erreur: 'Pièce jointe introuvable.' });
+  supprimerFichier(preuve.fichier_chemin);
+  if (preuve.commentaire) {
+    db.prepare("UPDATE preuves SET fichier_nom = NULL, fichier_chemin = NULL, date_maj = datetime('now') WHERE id = ?").run(preuve.id);
+  } else {
+    db.prepare('DELETE FROM preuves WHERE id = ?').run(preuve.id);
+  }
+  res.status(204).end();
+});
+
+router.get('/preuves/:id/fichier', (req, res) => {
+  const preuve = db.prepare('SELECT * FROM preuves WHERE id = ?').get(req.params.id);
+  if (!preuve || !preuve.fichier_chemin) return res.status(404).json({ erreur: 'Pièce jointe introuvable.' });
+  // Toujours en téléchargement : un fichier HTML déposé ne s'ouvre jamais dans la page.
+  res.download(path.join(DOSSIER_PREUVES, path.basename(preuve.fichier_chemin)), preuve.fichier_nom, (erreur) => {
+    if (erreur && !res.headersSent) res.status(404).json({ erreur: 'Fichier absent du serveur.' });
+  });
+});
+
+// --- Route du rapport (v2) ----------------------------------------------------
+//   GET /api/audits/:id/rapport -> 200 + tout ce qu'il faut pour le rapport imprimable :
+//   audit, notes par section, écarts (avec leurs preuves) et plan d'action des risques liés.
+router.get('/audits/:id/rapport', (req, res) => {
+  const audit = lireAudit(req.params.id);
+  if (!audit) return res.status(404).json({ erreur: 'Audit introuvable.' });
+  const ref = REFERENTIELS.find((r) => r.code === audit.referentiel);
+
+  const ecarts = [];
+  for (const section of ref.sections) {
+    for (const c of section.controles) {
+      const statut = audit.reponses[c.id];
+      if (statut !== 'non_conforme' && statut !== 'partiel') continue;
+      ecarts.push({ ...c, section: section.titre, statut, preuve: audit.preuves[c.id] ?? null });
+    }
+  }
+
+  // Risques de l'entreprise pour ce référentiel (créés par les audits), avec leurs actions.
+  const prefixe = `${audit.entreprise.trim().toLowerCase()}|${audit.referentiel}|`;
+  const risques = db
+    .prepare(
+      `SELECT r.*, r.probabilite * r.impact AS criticite,
+         r.probabilite_residuelle * r.impact_residuel AS criticite_residuelle
+       FROM risques r WHERE substr(r.origine, 1, length(?)) = ?
+       ORDER BY r.statut IN ('Maîtrisé', 'Accepté'), criticite DESC, r.id`
+    )
+    .all(prefixe, prefixe);
+  const actionsDe = db.prepare("SELECT * FROM actions WHERE risque_id = ? ORDER BY statut = 'Terminée', echeance IS NULL, echeance, id");
+  for (const r of risques) r.actions = actionsDe.all(r.id);
+
+  res.status(200).json({
+    audit,
+    referentiel: { code: ref.code, nom: ref.nom, description: ref.description },
+    sections: notesParSection(audit.referentiel, audit.reponses),
+    ecarts,
+    risques,
+  });
 });
 
 module.exports = router;
