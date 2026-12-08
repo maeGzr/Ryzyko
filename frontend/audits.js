@@ -65,6 +65,13 @@ let intervalleMois = 6;
 let audits = []; // derniers audits reçus de l'API
 let idAuditEnModification = null;
 
+// v2 : preuves de l'audit ouvert. preuvesAudit vient de l'API ; les pièces jointes
+// choisies ou retirées sont envoyées après l'enregistrement de l'audit.
+let preuvesAudit = {};
+const fichiersEnAttente = new Map(); // idControle -> File
+const fichiersASupprimer = new Set(); // idControle
+const TAILLE_MAX_PREUVE = 10 * 1024 * 1024;
+
 
 // ---------------------------------------------------------------------------
 // 2. Chargement
@@ -87,6 +94,7 @@ async function chargerAudits() {
 
 function afficherAudits() {
   majFiltreEntreprises();
+  afficherTableauConformite(); // tableau-de-bord.js
   afficherRappels();
   afficherFrise();
   afficherTableauAudits();
@@ -369,6 +377,14 @@ function afficherTableauAudits() {
       refaire.setAttribute('aria-label', `Refaire l'audit ${NOMS_REFERENTIEL[a.referentiel]} de ${a.entreprise}`);
       refaire.addEventListener('click', () => refaireAudit(a));
 
+      // v2 : rapport imprimable (PDF) dans un nouvel onglet
+      const rapport = creerElement('a', 'bouton-icone', creerIcone('M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6'));
+      rapport.href = `rapport.html?audit=${a.id}`;
+      rapport.target = '_blank';
+      rapport.rel = 'noopener';
+      rapport.title = "Rapport d'audit (PDF)";
+      rapport.setAttribute('aria-label', `Rapport de l'audit du ${formaterDate(a.date_audit)} de ${a.entreprise}`);
+
       const supprimer = creerElement('button', 'bouton-icone bouton-icone--danger', creerIcone(ICONE_SUPPRIMER));
       supprimer.type = 'button';
       supprimer.title = 'Supprimer';
@@ -383,7 +399,7 @@ function afficherTableauAudits() {
         [creerElement('td', 'cellule-date-audit', formaterDate(a.date_audit)), 'Date'],
         [creerElement('td', '', creerBadgeNote(a)), 'Note'],
         [creerElement('td', '', creerRappel(a)), 'Prochain audit'],
-        [creerElement('td', 'cellule-actions', refaire, supprimer), null],
+        [creerElement('td', 'cellule-actions', rapport, refaire, supprimer), null],
       ];
       for (const [cellule, libelle] of cellules) {
         if (libelle) cellule.dataset.label = libelle;
@@ -406,7 +422,7 @@ function creerChoixReferentiel() {
     radio.type = 'radio';
     radio.name = 'referentiel';
     radio.value = ref.code;
-    radio.addEventListener('change', () => creerGrille(ref.code, lireReponses()));
+    radio.addEventListener('change', () => creerGrille(ref.code, lireReponses(), lireCommentaires()));
     const nb = ref.sections.reduce((total, s) => total + s.controles.length, 0);
     zone.append(
       creerElement(
@@ -421,7 +437,7 @@ function creerChoixReferentiel() {
 }
 
 // Construit la grille du référentiel choisi. reponses : { idControle: statut }.
-function creerGrille(code, reponses = {}) {
+function creerGrille(code, reponses = {}, commentaires = null) {
   const ref = referentiels.find((r) => r.code === code);
   if (!ref) {
     grilleControles.replaceChildren(creerElement('p', 'panneau__info grille-controles__vide', 'Choisissez un référentiel pour afficher la grille de contrôles.'));
@@ -454,6 +470,7 @@ function creerGrille(code, reponses = {}) {
         creerElement('span', 'controle__reference', c.reference),
         creerElement('span', 'controle__libelle', c.libelle),
         choix,
+        ...creerPreuve(c, commentaires),
       );
     });
     // Raccourci : donner la même réponse à toute la section (ex. N/A pour les mesures physiques).
@@ -518,6 +535,129 @@ function lireReponses() {
     reponses[radio.dataset.controle] = radio.value;
   }
   return reponses;
+}
+
+// v2 : bouton « preuve » et panneau (commentaire + pièce jointe) d'un contrôle.
+const ICONE_PREUVE = 'M21 12.5 12.6 20.9a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8';
+
+function creerPreuve(controle, commentaires) {
+  const preuve = preuvesAudit[controle.id] ?? {};
+  const commentaire = commentaires ? commentaires[controle.id] ?? '' : preuve.commentaire ?? '';
+
+  const bouton = creerElement('button', 'bouton-icone controle__bouton-preuve', creerIcone(ICONE_PREUVE));
+  bouton.type = 'button';
+  bouton.title = 'Preuve : commentaire et pièce jointe';
+  bouton.setAttribute('aria-label', `Preuve du contrôle ${controle.reference}`);
+  bouton.setAttribute('aria-expanded', 'false');
+
+  const zoneTexte = creerElement('textarea', 'preuve__commentaire');
+  zoneTexte.rows = 2;
+  zoneTexte.maxLength = 2000;
+  zoneTexte.placeholder = 'Constat, document consulté, personne interrogée…';
+  zoneTexte.dataset.controle = controle.id;
+  zoneTexte.value = commentaire;
+  zoneTexte.setAttribute('aria-label', `Commentaire du contrôle ${controle.reference}`);
+
+  const fichier = creerElement('div', 'preuve__fichier');
+  const panneau = creerElement('div', 'preuve', zoneTexte, fichier);
+  panneau.hidden = true;
+
+  const majIndicateur = () => {
+    const rempli = zoneTexte.value.trim() || fichiersEnAttente.has(controle.id) ||
+      (preuve.fichier_nom && !fichiersASupprimer.has(controle.id));
+    bouton.classList.toggle('controle__bouton-preuve--rempli', Boolean(rempli));
+  };
+
+  // Zone « pièce jointe » : fichier déjà enregistré, fichier choisi, ou bouton pour en choisir un.
+  const dessinerFichier = () => {
+    const choix = creerElement('input');
+    choix.type = 'file';
+    choix.hidden = true;
+    choix.addEventListener('change', () => {
+      const f = choix.files[0];
+      if (!f) return;
+      if (f.size > TAILLE_MAX_PREUVE) {
+        notifier('La pièce jointe dépasse 10 Mo.', 'erreur');
+        return;
+      }
+      fichiersEnAttente.set(controle.id, f);
+      fichiersASupprimer.delete(controle.id);
+      dessinerFichier();
+    });
+    const parcourir = creerElement('button', 'bouton bouton--petit bouton--fantome', 'Joindre un fichier');
+    parcourir.type = 'button';
+    parcourir.addEventListener('click', () => choix.click());
+
+    const retirer = creerElement('button', 'bouton bouton--petit bouton--fantome', 'Retirer');
+    retirer.type = 'button';
+    retirer.addEventListener('click', () => {
+      if (fichiersEnAttente.has(controle.id)) fichiersEnAttente.delete(controle.id);
+      else fichiersASupprimer.add(controle.id);
+      dessinerFichier();
+    });
+
+    const enAttente = fichiersEnAttente.get(controle.id);
+    if (enAttente) {
+      fichier.replaceChildren(creerElement('span', 'preuve__nom', `${enAttente.name} (envoyé à l'enregistrement)`), retirer, choix);
+    } else if (preuve.fichier_url && !fichiersASupprimer.has(controle.id)) {
+      const lien = creerElement('a', 'preuve__nom', preuve.fichier_nom);
+      lien.href = preuve.fichier_url;
+      parcourir.textContent = 'Remplacer';
+      fichier.replaceChildren(lien, parcourir, retirer, choix);
+    } else {
+      fichier.replaceChildren(parcourir, choix);
+    }
+    if (preuve.auditeur || preuve.date_maj) {
+      fichier.append(creerElement('span', 'preuve__auteur', [preuve.auditeur && `par ${preuve.auditeur}`, preuve.date_maj && `le ${formaterDate(preuve.date_maj)}`].filter(Boolean).join(' ')));
+    }
+    majIndicateur();
+  };
+
+  bouton.addEventListener('click', () => {
+    panneau.hidden = !panneau.hidden;
+    bouton.setAttribute('aria-expanded', String(!panneau.hidden));
+    if (!panneau.hidden) zoneTexte.focus();
+  });
+  zoneTexte.addEventListener('input', majIndicateur);
+  dessinerFichier();
+  // Un contrôle qui a déjà une preuve s'affiche ouvert.
+  if (commentaire || preuve.fichier_nom) {
+    panneau.hidden = false;
+    bouton.setAttribute('aria-expanded', 'true');
+  }
+  return [bouton, panneau];
+}
+
+// { idControle: "commentaire" } pour tous les contrôles de la grille.
+function lireCommentaires() {
+  const commentaires = {};
+  for (const zone of grilleControles.querySelectorAll('.preuve__commentaire')) commentaires[zone.dataset.controle] = zone.value;
+  return commentaires;
+}
+
+// Envoie les pièces jointes choisies et retire celles à supprimer, une fois l'audit enregistré.
+async function envoyerFichiers(auditId) {
+  let erreurs = 0;
+  for (const idControle of fichiersASupprimer) {
+    try {
+      await appelerAPI(`${URL_AUDITS}/${auditId}/preuves/${encodeURIComponent(idControle)}/fichier`, { method: 'DELETE' });
+    } catch {
+      erreurs += 1;
+    }
+  }
+  for (const [idControle, f] of fichiersEnAttente) {
+    try {
+      await appelerAPI(`${URL_AUDITS}/${auditId}/preuves/${encodeURIComponent(idControle)}/fichier`, {
+        method: 'PUT',
+        // Toujours en binaire brut : le serveur ne doit pas lire un .json comme du JSON.
+        headers: { 'Content-Type': 'application/octet-stream', 'X-Nom-Fichier': encodeURIComponent(f.name) },
+        body: f,
+      });
+    } catch {
+      erreurs += 1;
+    }
+  }
+  return { envoyes: fichiersEnAttente.size, erreurs };
 }
 
 // Avancement et note de chaque section, affichés dans son titre.
@@ -610,6 +750,10 @@ async function ouvrirAudit(audit = null, modele = null) {
   champs.observations.value = detail ? detail.observations ?? '' : '';
   const code = source.referentiel ?? '';
   for (const radio of formulaireAudit.querySelectorAll('input[name="referentiel"]')) radio.checked = radio.value === code;
+  // Les preuves appartiennent à un audit : un nouvel audit (même « refait ») part sans preuve.
+  preuvesAudit = detail?.preuves ?? {};
+  fichiersEnAttente.clear();
+  fichiersASupprimer.clear();
   creerGrille(code, source.reponses ?? {});
 
   $('titre-audit').textContent = detail
@@ -653,6 +797,7 @@ async function enregistrerAudit(evenement) {
     auditeur: champs.auditeur.value.trim(),
     observations: champs.observations.value.trim(),
     reponses: lireReponses(),
+    commentaires: lireCommentaires(),
     creer_risques: $('audit-creer-risques').checked,
   };
 
@@ -684,8 +829,13 @@ async function enregistrerAudit(evenement) {
     const resultat = idAuditEnModification
       ? await appelerAPI(`${URL_AUDITS}/${idAuditEnModification}`, { ...options, method: 'PUT' })
       : await appelerAPI(URL_AUDITS, { ...options, method: 'POST' });
+    const envoi = await envoyerFichiers(resultat.id);
     fenetreAudit.close();
-    notifier(`Audit ${NOMS_REFERENTIEL[resultat.referentiel]} de « ${resultat.entreprise} » enregistré : ${resultat.score} %. Prochain audit le ${formaterDate(resultat.prochain_audit)}.${texteBilan(resultat.risques)}`);
+    notifier(
+      `Audit ${NOMS_REFERENTIEL[resultat.referentiel]} de « ${resultat.entreprise} » enregistré : ${resultat.score} %. Prochain audit le ${formaterDate(resultat.prochain_audit)}.${texteBilan(resultat.risques)}` +
+        (envoi.erreurs ? ` Attention : ${pluriel(envoi.erreurs, 'pièce jointe')} n'a pas pu être envoyée.` : ''),
+      envoi.erreurs ? 'erreur' : 'succes',
+    );
     await chargerAudits();
     // Le registre et la matrice (app.js) affichent les risques créés par l'audit.
     await chargerRisques();

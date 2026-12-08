@@ -59,6 +59,17 @@
   --maitrise: #3ddc84;
   --accepte: #b49cff;
 
+  /* v2 : couleurs des séries des graphiques (ordre fixe, palette validée
+     pour le daltonisme sur le fond sombre #111a30) */
+  --serie-1: #338ced;
+  --serie-2: #e76624;
+  --serie-3: #00a888;
+  --serie-4: #d28e05;
+  --serie-5: #e24d8b;
+  --serie-6: #0aac23;
+  --serie-7: #9887ef;
+  --serie-8: #eb6263;
+
   --police-titre: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
   --rayon: 14px;
   --rayon-petit: 9px;
@@ -2338,7 +2349,7 @@ input[type="date"] {
 
 .controle {
   display: grid;
-  grid-template-columns: 86px minmax(0, 1fr) auto;
+  grid-template-columns: 86px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 12px;
   padding: 8px 10px;
@@ -2546,4 +2557,485 @@ input[type="date"] {
   display: block;
   font-size: 0.9rem;
   color: var(--encre);
+}
+
+
+/* 14. v2 : risque résiduel et plan d'action ----------------------------------- */
+
+.residuel {
+  margin: 0 0 16px;
+  padding: 12px 16px 14px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--bordure);
+  border-radius: 12px;
+}
+
+.residuel legend {
+  padding: 0 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--texte);
+}
+
+.champ__aide-inline {
+  font-weight: 400;
+  font-size: 0.8rem;
+  color: var(--texte-doux);
+}
+
+.residuel__contenu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+}
+
+.residuel__contenu label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--texte-doux);
+}
+
+.residuel__contenu select {
+  width: 90px;
+}
+
+.residuel__fois {
+  padding-bottom: 9px;
+  color: var(--texte-doux);
+}
+
+.residuel__fleche {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 7px;
+  font-size: 0.85rem;
+  color: var(--texte-doux);
+}
+
+.residuel__gain {
+  color: var(--vert-texte);
+}
+
+.residuel__alerte {
+  color: var(--orange-texte);
+}
+
+.residuel-liste {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.residuel-liste--faible {
+  color: var(--vert-texte);
+}
+
+.residuel-liste--moyen {
+  color: var(--orange-texte);
+}
+
+.residuel-liste--eleve {
+  color: var(--rouge-texte);
+}
+
+.plan-liste {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--accent-fort);
+}
+
+.plan-liste--fini {
+  color: var(--vert-texte);
+}
+
+.plan-action {
+  margin: 0 0 16px;
+  padding: 2px 16px 14px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--bordure);
+  border-radius: 12px;
+}
+
+.plan-action .panneau__sous-titre {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.plan-action__avancement {
+  padding: 0 8px;
+  font-size: 0.75rem;
+  letter-spacing: 0;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.plan-action__avancement:empty {
+  display: none;
+}
+
+.plan-action__liste {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.action {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-petit);
+}
+
+.action__statut {
+  padding: 5px 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.action__statut--en-cours {
+  color: var(--accent-fort);
+}
+
+.action__statut--terminee {
+  color: var(--vert-texte);
+}
+
+.action__texte {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.action__titre {
+  color: var(--encre);
+}
+
+.action--terminee .action__titre {
+  color: var(--texte-doux);
+  text-decoration: line-through;
+}
+
+.action__details {
+  font-size: 0.8rem;
+  color: var(--texte-doux);
+}
+
+.action--retard .action__details {
+  color: var(--rouge-texte);
+}
+
+.plan-action__ajout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 150px auto;
+  gap: 8px;
+}
+
+
+/* 15. v2 : preuves d'audit ------------------------------------------------------ */
+
+.controle__bouton-preuve {
+  width: 30px;
+  height: 30px;
+}
+
+.controle__bouton-preuve--rempli {
+  color: var(--accent-fort);
+  background: var(--accent-fond);
+  border-color: rgba(110, 168, 255, 0.35);
+}
+
+.preuve {
+  display: grid;
+  gap: 6px;
+  grid-column: 2 / -1;
+  padding: 2px 0 4px;
+}
+
+.preuve__commentaire {
+  font-size: 0.88rem;
+}
+
+.preuve__fichier {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 0.82rem;
+}
+
+.preuve__nom {
+  color: var(--accent-fort);
+  overflow-wrap: anywhere;
+}
+
+.preuve__auteur {
+  margin-left: auto;
+  color: var(--texte-doux);
+}
+
+
+/* 16. v2 : tableau de bord de conformité ----------------------------------------- */
+
+.panneau--conformite {
+  position: relative;
+  margin-bottom: 20px;
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.kpi {
+  padding: 12px 14px;
+  border: 1px solid var(--bordure);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--rayon-petit);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.kpi--faible {
+  border-left-color: var(--vert);
+}
+
+.kpi--moyen {
+  border-left-color: var(--orange);
+}
+
+.kpi--eleve {
+  border-left-color: var(--rouge);
+}
+
+.kpi__libelle {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--texte-doux);
+}
+
+.kpi__valeur {
+  margin: 2px 0;
+  font: 700 1.7rem var(--police-titre);
+  color: var(--encre);
+}
+
+.kpi__detail {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--texte-doux);
+}
+
+.graphiques {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.graphique {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-petit);
+}
+
+.graphique__entete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.graphique__titre {
+  font-weight: 600;
+  color: var(--encre);
+}
+
+.graphique__choix {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.pastille-choix {
+  padding: 3px 10px;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--texte-doux);
+  background: transparent;
+  border: 1px solid var(--bordure-forte);
+  border-radius: 99px;
+  cursor: pointer;
+}
+
+.pastille-choix[aria-pressed="true"] {
+  color: var(--encre);
+  background: var(--accent-fond);
+  border-color: var(--accent);
+}
+
+.graphique__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.graphique__vide {
+  padding: 40px 0;
+  text-align: center;
+  color: var(--texte-doux);
+}
+
+.graphique__grille {
+  stroke: rgba(130, 165, 255, 0.1);
+  stroke-width: 1;
+}
+
+.graphique__base {
+  stroke: var(--bordure-forte);
+  stroke-width: 1;
+}
+
+.graphique__seuil {
+  stroke: var(--texte-doux);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+  opacity: 0.55;
+}
+
+.graphique__seuil-texte,
+.graphique__axe,
+.graphique__absent {
+  font-size: 10px;
+  fill: var(--texte-doux);
+}
+
+.graphique__absent {
+  font-style: italic;
+}
+
+.graphique__aujourdhui {
+  stroke: var(--accent);
+  stroke-width: 1;
+  opacity: 0.5;
+}
+
+.graphique__courbe {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.graphique__point {
+  stroke: var(--panneau-plein);
+  stroke-width: 2;
+}
+
+.graphique__cible {
+  fill: transparent;
+}
+
+.graphique__point-groupe,
+.graphique__barre-groupe {
+  cursor: pointer;
+  outline: none;
+}
+
+.graphique__point-groupe:hover .graphique__point,
+.graphique__point-groupe:focus .graphique__point {
+  r: 6.5;
+}
+
+.graphique__barre-groupe:hover path,
+.graphique__barre-groupe:focus path {
+  filter: brightness(1.2);
+}
+
+.graphique__etiquette,
+.graphique__nom,
+.graphique__valeur {
+  font-size: 11px;
+  fill: var(--texte);
+}
+
+.graphique__valeur {
+  font-weight: 600;
+  fill: var(--encre);
+}
+
+.legende--graphique {
+  margin-top: 8px;
+}
+
+.legende__pastille--ligne {
+  height: 3px;
+  border-radius: 2px;
+}
+
+.infobulle {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  gap: 2px;
+  max-width: 260px;
+  padding: 8px 10px;
+  font-size: 0.8rem;
+  color: var(--texte);
+  background: var(--panneau-plein);
+  border: 1px solid var(--bordure-forte);
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.infobulle strong {
+  color: var(--encre);
+}
+
+@media (max-width: 1100px) {
+  .graphiques {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 860px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .plan-action__ajout,
+  .action {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .preuve {
+    grid-column: 1 / -1;
+  }
+}
+
+@media print {
+  .panneau--conformite {
+    break-inside: avoid;
+  }
 }

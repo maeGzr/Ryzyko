@@ -15,6 +15,9 @@
   <script src="app.js" defer></script>
   <!-- v2 : audits NIS2 / ISO 27001. Chargé après app.js, dont il réutilise les fonctions. -->
   <script src="audits.js" defer></script>
+  <!-- v2 : plans d'action des risques et tableau de bord de conformité -->
+  <script src="plans.js" defer></script>
+  <script src="tableau-de-bord.js" defer></script>
 </head>
 <body>
 
@@ -142,6 +145,42 @@
         <ul class="legende" id="legende-statuts"></ul>
       </section>
     </div>
+
+    <!-- ===================== v2 : tableau de bord de conformité ===================== -->
+    <!-- Rempli par tableau-de-bord.js à partir des audits et du registre -->
+    <section class="panneau panneau--conformite" aria-labelledby="titre-conformite">
+      <div class="panneau__entete">
+        <div>
+          <h2 class="panneau__titre" id="titre-conformite">Tableau de bord de conformité</h2>
+          <p class="panneau__info">Évolution des notes d'audit et comparaison NIS2 / ISO 27001, par entreprise.</p>
+        </div>
+      </div>
+      <div class="kpis" id="kpis-conformite"></div>
+      <div class="graphiques">
+        <figure class="graphique">
+          <figcaption class="graphique__entete">
+            <span class="graphique__titre">Évolution de la note</span>
+            <span class="graphique__choix" role="group" aria-label="Référentiel du graphique">
+              <button type="button" class="pastille-choix" data-referentiel="NIS2" aria-pressed="true">NIS2</button>
+              <button type="button" class="pastille-choix" data-referentiel="ISO27001" aria-pressed="false">ISO 27001</button>
+            </span>
+          </figcaption>
+          <div class="graphique__zone" id="graphique-evolution"></div>
+          <ul class="legende legende--graphique" id="legende-evolution"></ul>
+        </figure>
+        <figure class="graphique">
+          <figcaption class="graphique__entete">
+            <span class="graphique__titre">NIS2 et ISO 27001 : dernière note</span>
+          </figcaption>
+          <div class="graphique__zone" id="graphique-comparaison"></div>
+          <ul class="legende legende--graphique">
+            <li><span class="legende__pastille" style="background: var(--serie-1)"></span>NIS2</li>
+            <li><span class="legende__pastille" style="background: var(--serie-2)"></span>ISO 27001</li>
+          </ul>
+        </figure>
+      </div>
+      <div class="infobulle" id="infobulle" role="tooltip" hidden></div>
+    </section>
 
     <!-- ===================== v2 : audits de conformité ===================== -->
     <section class="panneau panneau--audits" id="section-audits" aria-labelledby="titre-audits">
@@ -369,6 +408,35 @@
         <textarea id="mesure" name="mesure" rows="2" maxlength="500" placeholder="Ex. : Sauvegarde quotidienne et second serveur"></textarea>
         <p class="champ__conseil" id="conseil-mesure" hidden>Conseil : un risque élevé devrait avoir une mesure de traitement.</p>
       </div>
+
+      <!-- v2 : risque résiduel, c'est-à-dire ce qu'il reste du risque une fois le plan d'action réalisé -->
+      <fieldset class="residuel">
+        <legend>Risque résiduel <span class="champ__aide-inline">après traitement, facultatif</span></legend>
+        <div class="residuel__contenu">
+          <label>Probabilité
+            <select id="probabilite_residuelle" name="probabilite_residuelle"><option value="">–</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select>
+          </label>
+          <span class="residuel__fois">×</span>
+          <label>Impact
+            <select id="impact_residuel" name="impact_residuel"><option value="">–</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select>
+          </label>
+          <span class="residuel__fleche" id="residuel-comparaison"></span>
+        </div>
+        <p class="champ__erreur" data-erreur="probabilite_residuelle"></p>
+      </fieldset>
+
+      <!-- v2 : plan d'action (enregistré action par action, sans attendre le bouton Enregistrer) -->
+      <section class="plan-action" id="plan-action" aria-labelledby="titre-plan-action">
+        <h3 class="panneau__sous-titre" id="titre-plan-action">Plan d'action <span class="plan-action__avancement" id="plan-avancement"></span></h3>
+        <p class="panneau__info" id="plan-info"></p>
+        <ul class="plan-action__liste" id="plan-liste"></ul>
+        <div class="plan-action__ajout" id="plan-ajout">
+          <input type="text" id="action-titre" placeholder="Nouvelle action, ex. : Tester la restauration des sauvegardes" maxlength="200" autocomplete="off" aria-label="Intitulé de l'action">
+          <input type="text" id="action-responsable" placeholder="Responsable" maxlength="100" autocomplete="off" aria-label="Responsable de l'action">
+          <input type="date" id="action-echeance" aria-label="Échéance de l'action">
+          <button type="button" class="bouton bouton--petit bouton--secondaire" id="action-ajouter">Ajouter</button>
+        </div>
+      </section>
 
       <div class="boutons">
         <button type="button" class="bouton bouton--secondaire" id="bouton-annuler">Annuler</button>
