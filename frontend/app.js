@@ -305,6 +305,22 @@ function criticiteDe(risque) {
   return (enNombre(risque.probabilite) ?? 0) * (enNombre(risque.impact) ?? 0);
 }
 
+// Position actuelle d'un risque : son risque résiduel s'il est renseigné (le
+// risque après traitement), sinon son évaluation de départ. C'est elle qui
+// place le risque dans la matrice et compte dans les cartes Élevés / Moyens /
+// Faibles : un risque maîtrisé réduit à 1 × 1 passe donc dans le vert.
+function positionActuelle(risque) {
+  const p = enNombre(risque.probabilite_residuelle);
+  const i = enNombre(risque.impact_residuel);
+  if (p !== null && i !== null) return { probabilite: p, impact: i };
+  return { probabilite: enNombre(risque.probabilite), impact: enNombre(risque.impact) };
+}
+
+function criticiteActuelle(risque) {
+  const { probabilite, impact } = positionActuelle(risque);
+  return (probabilite ?? 0) * (impact ?? 0);
+}
+
 // « faible » (1 à 6), « moyen » (7 à 14) ou « eleve » (15 à 25).
 function niveauDe(criticite) {
   if (criticite >= SEUIL_ELEVE) return 'eleve';
@@ -569,13 +585,14 @@ function filtrer(liste) {
     if (filtreCategorie.value && risque.categorie !== filtreCategorie.value) return false;
     // v2 : risques créés par un audit (colonne origine remplie) ou saisis à la main
     if (filtreOrigine.value && (filtreOrigine.value === 'audit') !== Boolean(risque.origine)) return false;
-    if (filtreNiveau.value && niveauDe(criticiteDe(risque)) !== filtreNiveau.value) return false;
+    if (filtreNiveau.value && niveauDe(criticiteActuelle(risque)) !== filtreNiveau.value) return false;
     if (filtreStatut.value === 'retard') {
       if (etatEcheance(risque)?.etat !== 'depasse') return false;
     } else if (filtreStatut.value && risque.statut !== filtreStatut.value) return false;
+    const position = positionActuelle(risque);
     if (
       celluleChoisie &&
-      (enNombre(risque.probabilite) !== celluleChoisie.probabilite || enNombre(risque.impact) !== celluleChoisie.impact)
+      (position.probabilite !== celluleChoisie.probabilite || position.impact !== celluleChoisie.impact)
     ) {
       return false;
     }
@@ -712,7 +729,7 @@ function afficherAlertesEcheances() {
 function afficherIndicateurs() {
   const total = risques.length;
   const comptes = { faible: 0, moyen: 0, eleve: 0 };
-  for (const risque of risques) comptes[niveauDe(criticiteDe(risque))] += 1;
+  for (const risque of risques) comptes[niveauDe(criticiteActuelle(risque))] += 1;
 
   const traites = risques.filter((r) => STATUTS_TRAITES.includes(r.statut)).length;
   const pourcentage = total ? Math.round((traites / total) * 100) : 0;
@@ -859,7 +876,9 @@ function choisirCellule(probabilite = null, impact = null) {
 function afficherMatrice() {
   const comptes = {};
   for (const risque of risques) {
-    const cle = `${enNombre(risque.probabilite)}-${enNombre(risque.impact)}`;
+    // v2 : un risque traité est placé selon son risque résiduel (voir positionActuelle).
+    const { probabilite, impact } = positionActuelle(risque);
+    const cle = `${probabilite}-${impact}`;
     comptes[cle] = (comptes[cle] ?? 0) + 1;
   }
 
@@ -1317,6 +1336,15 @@ function demarrer() {
   formulaire.addEventListener('input', effacerErreurChamp);
   formulaire.elements.mesure.addEventListener('input', majApercu);
   formulaire.elements.probabilite_residuelle.addEventListener('change', majApercu);
+  // v2 : passer un risque à « Maîtrisé » propose un risque résiduel 1 × 1 (vert)
+  // s'il n'y en a pas encore ; on peut l'ajuster avant d'enregistrer.
+  formulaire.elements.statut.addEventListener('change', () => {
+    const champs = formulaire.elements;
+    if (champs.statut.value !== 'Maîtrisé' || champs.probabilite_residuelle.value || champs.impact_residuel.value) return;
+    champs.probabilite_residuelle.value = '1';
+    champs.impact_residuel.value = '1';
+    majApercu();
+  });
   formulaire.elements.impact_residuel.addEventListener('change', majApercu);
   // v2 : une date choisie à la main n'est plus remplacée par la date conseillée.
   formulaire.elements.echeance.addEventListener('input', () => {

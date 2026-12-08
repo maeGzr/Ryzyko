@@ -150,6 +150,14 @@ function origineDe(entreprise, referentiel, idControle) {
   return `${entreprise.trim().toLowerCase()}|${referentiel}|${idControle}`;
 }
 
+// Risques déjà maîtrisés par un audit avant cette correction : ils n'avaient pas
+// de risque résiduel et restaient dans leur case orange ou rouge. On les place
+// en 1×1 (vert), comme le fait maintenant synchroniserRisques.
+db.prepare(
+  `UPDATE risques SET probabilite_residuelle = 1, impact_residuel = 1
+   WHERE statut = 'Maîtrisé' AND origine IS NOT NULL AND probabilite_residuelle IS NULL`
+).run();
+
 // Met le registre à jour d'après un audit. Renvoie le bilan des changements.
 // Seul le dernier audit d'une entreprise pour un référentiel modifie le registre :
 // corriger un vieil audit ne doit pas rouvrir des risques déjà traités.
@@ -165,9 +173,18 @@ function synchroniserRisques(auditId, donnees) {
     `INSERT INTO risques (titre, description, categorie, probabilite, impact, proprietaire, statut, mesure, echeance, audit_id, origine)
      VALUES (@titre, @description, @categorie, @probabilite, @impact, @proprietaire, 'Identifié', @mesure, @echeance, @audit_id, @origine)`
   );
-  const lier = db.prepare('UPDATE risques SET audit_id = ? WHERE id = ?');
-  const rouvrir = db.prepare("UPDATE risques SET statut = 'Identifié', echeance = ?, audit_id = ? WHERE id = ?");
-  const maitriser = db.prepare("UPDATE risques SET statut = 'Maîtrisé', audit_id = ? WHERE id = ?");
+  // Le risque résiduel suit le dernier audit : il donne la position actuelle du
+  // risque dans la matrice (l'évaluation de départ reste celle du premier écart).
+  //   écart toujours là -> résiduel = évaluation de l'audit (partiel 3×3, non conforme 4×4)
+  //   contrôle conforme -> Maîtrisé, résiduel 1×1 (case verte)
+  const lier = db.prepare('UPDATE risques SET audit_id = ?, probabilite_residuelle = ?, impact_residuel = ? WHERE id = ?');
+  const rouvrir = db.prepare(
+    "UPDATE risques SET statut = 'Identifié', echeance = ?, audit_id = ?, probabilite_residuelle = ?, impact_residuel = ? WHERE id = ?"
+  );
+  const maitriser = db.prepare(
+    "UPDATE risques SET statut = 'Maîtrisé', audit_id = ?, probabilite_residuelle = 1, impact_residuel = 1 WHERE id = ?"
+  );
+  const lierSeulement = db.prepare('UPDATE risques SET audit_id = ? WHERE id = ?');
 
   for (const [idControle, statut] of Object.entries(JSON.parse(donnees.reponses))) {
     const origine = origineDe(donnees.entreprise, donnees.referentiel, idControle);
@@ -192,11 +209,16 @@ function synchroniserRisques(auditId, donnees) {
         bilan.crees += 1;
       } else if (existant.statut === 'Maîtrisé') {
         // L'écart est revenu : le risque est rouvert avec une nouvelle échéance.
-        rouvrir.run(dansNJours(delaiTraitement(existant.probabilite * existant.impact)), auditId, existant.id);
+        rouvrir.run(dansNJours(delaiTraitement(ecart.probabilite * ecart.impact)), auditId, ecart.probabilite, ecart.impact, existant.id);
         bilan.rouverts += 1;
+      } else if (existant.statut === 'Accepté') {
+        // Risque accepté par l'entreprise : on le rattache au nouvel audit sans rien changer d'autre.
+        lierSeulement.run(auditId, existant.id);
+        bilan.suivis += 1;
       } else {
-        // Risque déjà au registre (ou accepté) : on le rattache au nouvel audit, sans toucher à ce qu'a saisi l'utilisateur.
-        lier.run(auditId, existant.id);
+        // Risque déjà au registre : son risque résiduel prend l'évaluation de ce dernier audit
+        // (un non-conforme devenu partiel passe de 4×4 à 3×3, du rouge à l'orange).
+        lier.run(auditId, ecart.probabilite, ecart.impact, existant.id);
         bilan.suivis += 1;
       }
     } else if (statut === 'conforme' && existant && ['Identifié', 'En traitement'].includes(existant.statut)) {
