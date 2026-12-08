@@ -9,6 +9,7 @@
 // ----------------------------------------------------------------------------
 const express = require('express');
 const db = require('./db');
+const { peutVoirRisque } = require('./auth');
 
 const router = express.Router();
 
@@ -42,7 +43,9 @@ const risqueExiste = (id) => db.prepare('SELECT id FROM risques WHERE id = ?').g
 const lireAction = (id) => db.prepare('SELECT * FROM actions WHERE id = ?').get(id);
 
 router.get('/risques/:id/actions', (req, res) => {
-  if (!risqueExiste(req.params.id)) return res.status(404).json({ erreur: 'Risque introuvable.' });
+  // v2 : un compte client ne voit que les risques de son entreprise.
+  const risque = db.prepare('SELECT id, origine, audit_id FROM risques WHERE id = ?').get(req.params.id);
+  if (!risque || !peutVoirRisque(req, risque)) return res.status(404).json({ erreur: 'Risque introuvable.' });
   // Non terminées d'abord, puis par échéance (les actions sans date à la fin).
   const actions = db
     .prepare(

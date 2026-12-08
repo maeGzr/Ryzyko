@@ -27,7 +27,7 @@ const express = require('express');
 const db = require('./db');
 const { REFERENTIELS, STATUTS_CONTROLE, controlesDe, migrerReponses, trouverControle } = require('./referentiels');
 const { delaiTraitement, dansNJours } = require('./delais');
-const { exigerAdmin } = require('./auth');
+const { exigerAdmin, peutVoirAudit } = require('./auth');
 
 const router = express.Router();
 
@@ -352,13 +352,14 @@ router.get('/referentiels', (req, res) => {
 
 router.get('/audits', (req, res) => {
   const derniers = idsDerniersAudits();
-  const audits = db.prepare('SELECT * FROM audits ORDER BY date_audit DESC, id DESC').all();
+  // v2 : un compte client ne voit que les audits de son entreprise.
+  const audits = db.prepare('SELECT * FROM audits ORDER BY date_audit DESC, id DESC').all().filter((a) => peutVoirAudit(req, a));
   res.status(200).json(audits.map((a) => enrichir(a, derniers, false)));
 });
 
 router.get('/audits/:id', (req, res) => {
   const audit = lireAudit(req.params.id);
-  if (!audit) return res.status(404).json({ erreur: 'Audit introuvable.' });
+  if (!audit || !peutVoirAudit(req, audit)) return res.status(404).json({ erreur: 'Audit introuvable.' });
   res.status(200).json(audit);
 });
 
@@ -475,7 +476,8 @@ router.delete('/audits/:id/preuves/:controle/fichier', (req, res) => {
 
 router.get('/preuves/:id/fichier', (req, res) => {
   const preuve = db.prepare('SELECT * FROM preuves WHERE id = ?').get(req.params.id);
-  if (!preuve || !preuve.fichier_chemin) return res.status(404).json({ erreur: 'Pièce jointe introuvable.' });
+  const auditDeLaPreuve = preuve && db.prepare('SELECT entreprise FROM audits WHERE id = ?').get(preuve.audit_id);
+  if (!preuve || !preuve.fichier_chemin || !peutVoirAudit(req, auditDeLaPreuve)) return res.status(404).json({ erreur: 'Pièce jointe introuvable.' });
   // Toujours en téléchargement : un fichier HTML déposé ne s'ouvre jamais dans la page.
   res.download(path.join(DOSSIER_PREUVES, path.basename(preuve.fichier_chemin)), preuve.fichier_nom, (erreur) => {
     if (erreur && !res.headersSent) res.status(404).json({ erreur: 'Fichier absent du serveur.' });
@@ -487,7 +489,7 @@ router.get('/preuves/:id/fichier', (req, res) => {
 //   audit, notes par section, écarts (avec leurs preuves) et plan d'action des risques liés.
 router.get('/audits/:id/rapport', (req, res) => {
   const audit = lireAudit(req.params.id);
-  if (!audit) return res.status(404).json({ erreur: 'Audit introuvable.' });
+  if (!audit || !peutVoirAudit(req, audit)) return res.status(404).json({ erreur: 'Audit introuvable.' });
   const ref = REFERENTIELS.find((r) => r.code === audit.referentiel);
 
   const ecarts = [];

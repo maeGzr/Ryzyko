@@ -3,13 +3,13 @@
 // Chargé avant app.js. La page n'est servie qu'à un utilisateur connecté (le
 // serveur renvoie sinon vers connexion.html) ; ce script affiche son nom et son
 // rôle dans l'en-tête et ajoute à <body> la classe role-admin, role-auditeur ou
-// role-lecteur, dont style.css se sert pour masquer les boutons non autorisés.
+// role-client, dont style.css se sert pour masquer les boutons non autorisés.
 // ----------------------------------------------------------------------------
 
 // Partagé avec app.js et audits.js (scripts classiques : même portée globale).
 let utilisateurConnecte = null;
 
-const LIBELLES_ROLES = { admin: 'Administrateur', auditeur: 'Auditeur', lecteur: 'Lecture seule' };
+const LIBELLES_ROLES = { admin: 'Administrateur', auditeur: 'Auditeur', client: 'Client' };
 
 function allerALaConnexion() {
   const retour = encodeURIComponent(location.pathname + location.search);
@@ -29,7 +29,9 @@ async function chargerUtilisateur() {
   document.body.classList.add(`role-${u.role}`);
   document.getElementById('utilisateur-initiale').textContent = u.nom.charAt(0).toUpperCase();
   document.getElementById('utilisateur-nom').textContent = u.nom;
-  document.getElementById('utilisateur-role').textContent = LIBELLES_ROLES[u.role] ?? u.role;
+  // Un client voit le nom de son entreprise : il sait que la vue est filtrée.
+  document.getElementById('utilisateur-role').textContent =
+    u.role === 'client' ? `Client · ${u.entreprise} · lecture seule` : LIBELLES_ROLES[u.role] ?? u.role;
   document.getElementById('utilisateur').hidden = false;
 }
 

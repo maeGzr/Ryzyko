@@ -11,9 +11,18 @@
 //   PUT  /api/moi/mot-de-passe { actuel, nouveau } -> 204, 400 ou 401
 //
 // Rôles :
-//   admin     tout, y compris supprimer un audit ;
+//   admin     tout, y compris supprimer un audit et gérer les comptes ;
 //   auditeur  lecture et écriture (risques, actions, audits, preuves) ;
-//   lecteur   lecture seule (toute requête autre que GET est refusée : 403).
+//   client    utilisateur d'une entreprise auditée : lecture seule, et seulement
+//             les audits et les risques de SON entreprise (colonne entreprise).
+//
+// Gestion des comptes (admin uniquement, voir routesComptes plus bas) :
+//   GET    /api/utilisateurs                    -> liste
+//   POST   /api/utilisateurs                    -> création
+//   PUT    /api/utilisateurs/:id                -> nom, rôle, entreprise
+//   PUT    /api/utilisateurs/:id/mot-de-passe   -> réinitialisation
+//   DELETE /api/utilisateurs/:id                -> suppression
+//   POST   /api/utilisateurs/clients-manquants  -> un compte client par entreprise auditée
 //
 // Comptes de démonstration créés au démarrage s'ils n'existent pas, avec le mot
 // de passe 123456 : à changer avant toute utilisation réelle (voir README).
@@ -26,12 +35,20 @@ const router = express.Router();
 
 const NOM_COOKIE = 'ryzyko_session';
 const DUREE_SESSION_HEURES = 8;
-const ROLES = ['admin', 'auditeur', 'lecteur'];
+const ROLES = ['admin', 'auditeur', 'client'];
 
 const COMPTES_DEMO = [
+  // L'équipe : administrateurs
   { identifiant: 'mae', nom: 'Maé', role: 'admin' },
-  { identifiant: 'andrea', nom: 'Andrea', role: 'auditeur' },
-  { identifiant: 'robinson', nom: 'Robinson', role: 'auditeur' },
+  { identifiant: 'andrea', nom: 'Andrea', role: 'admin' },
+  { identifiant: 'robinson', nom: 'Robinson', role: 'admin' },
+  // Auditeurs de démonstration
+  { identifiant: 'auditeur1', nom: 'Auditeur démo 1', role: 'auditeur' },
+  { identifiant: 'auditeur2', nom: 'Auditeur démo 2', role: 'auditeur' },
+  // Un client par entreprise de démonstration auditée
+  { identifiant: 'transports-martin', nom: 'Transports Martin', role: 'client', entreprise: 'Transports Martin' },
+  { identifiant: 'clinique-du-parc', nom: 'Clinique du Parc', role: 'client', entreprise: 'Clinique du Parc' },
+  { identifiant: 'boulangerie-dupont', nom: 'Boulangerie Dupont', role: 'client', entreprise: 'Boulangerie Dupont' },
 ];
 const MOT_DE_PASSE_DEMO = '123456';
 
@@ -40,7 +57,8 @@ db.exec(`
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     identifiant   TEXT NOT NULL UNIQUE,
     nom           TEXT NOT NULL,
-    role          TEXT NOT NULL CHECK (role IN ('admin','auditeur','lecteur')),
+    role          TEXT NOT NULL CHECK (role IN ('admin','auditeur','client')),
+    entreprise    TEXT,
     mot_de_passe  TEXT NOT NULL,
     date_creation TEXT NOT NULL DEFAULT (datetime('now'))
   );
@@ -83,9 +101,9 @@ function normaliserIdentifiant(texte) {
 // Crée les comptes de démonstration manquants (sans toucher aux comptes existants).
 function creerComptesDemo() {
   const existe = db.prepare('SELECT id FROM utilisateurs WHERE identifiant = ?');
-  const inserer = db.prepare('INSERT INTO utilisateurs (identifiant, nom, role, mot_de_passe) VALUES (?, ?, ?, ?)');
+  const inserer = db.prepare('INSERT INTO utilisateurs (identifiant, nom, role, entreprise, mot_de_passe) VALUES (?, ?, ?, ?, ?)');
   for (const c of COMPTES_DEMO) {
-    if (!existe.get(c.identifiant)) inserer.run(c.identifiant, c.nom, c.role, hacher(MOT_DE_PASSE_DEMO));
+    if (!existe.get(c.identifiant)) inserer.run(c.identifiant, c.nom, c.role, c.entreprise ?? null, hacher(MOT_DE_PASSE_DEMO));
   }
 }
 creerComptesDemo();
@@ -120,7 +138,7 @@ function utilisateurDeLaRequete(req) {
   return (
     db
       .prepare(
-        `SELECT u.id, u.identifiant, u.nom, u.role FROM sessions s
+        `SELECT u.id, u.identifiant, u.nom, u.role, u.entreprise FROM sessions s
          JOIN utilisateurs u ON u.id = s.utilisateur_id
          WHERE s.jeton = ? AND s.expire > ?`
       )
@@ -139,12 +157,12 @@ function protegerPages(req, res, next) {
   res.redirect(`/connexion.html?retour=${retour}`);
 }
 
-// API : sans session -> 401 ; rôle lecteur et requête d'écriture -> 403.
+// API : sans session -> 401 ; client et requête d'écriture -> 403.
 function protegerApi(req, res, next) {
   const utilisateur = utilisateurDeLaRequete(req);
   if (!utilisateur) return res.status(401).json({ erreur: 'Connectez-vous pour continuer.' });
-  if (utilisateur.role === 'lecteur' && req.method !== 'GET') {
-    return res.status(403).json({ erreur: 'Votre compte est en lecture seule.' });
+  if (utilisateur.role === 'client' && req.method !== 'GET') {
+    return res.status(403).json({ erreur: 'Votre compte client est en lecture seule.' });
   }
   req.utilisateur = utilisateur;
   next();
@@ -176,7 +194,7 @@ router.post('/connexion', (req, res) => {
   db.prepare('DELETE FROM sessions WHERE expire <= ?').run(formatSql(new Date())); // ménage
   db.prepare('INSERT INTO sessions (jeton, utilisateur_id, expire) VALUES (?, ?, ?)').run(jeton, compte.id, formatSql(expire));
   ecrireCookie(res, jeton, DUREE_SESSION_HEURES * 3600);
-  res.status(200).json({ identifiant: compte.identifiant, nom: compte.nom, role: compte.role });
+  res.status(200).json({ identifiant: compte.identifiant, nom: compte.nom, role: compte.role, entreprise: compte.entreprise });
 });
 
 router.post('/deconnexion', (req, res) => {
@@ -209,4 +227,153 @@ router.put('/moi/mot-de-passe', (req, res) => {
   res.status(204).end();
 });
 
-module.exports = { router, protegerPages, protegerApi, exigerAdmin, ROLES };
+// --- Visibilité d'un client ----------------------------------------------------
+// Un client ne voit que son entreprise. Ces fonctions renvoient « tout est
+// visible » pour un admin ou un auditeur.
+
+// Nom de l'entreprise du client connecté, ou null (admin, auditeur).
+function entrepriseDuClient(req) {
+  return req.utilisateur?.role === 'client' ? req.utilisateur.entreprise ?? '' : null;
+}
+
+const memeEntreprise = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+
+function peutVoirAudit(req, audit) {
+  const entreprise = entrepriseDuClient(req);
+  return entreprise === null || (audit && memeEntreprise(audit.entreprise, entreprise));
+}
+
+// Un risque appartient à une entreprise s'il vient d'un de ses audits
+// (audit_id) ou d'un écart d'audit (origine « entreprise|référentiel|contrôle »).
+function peutVoirRisque(req, risque) {
+  const entreprise = entrepriseDuClient(req);
+  if (entreprise === null) return true;
+  if (!risque) return false;
+  if (risque.origine && memeEntreprise(String(risque.origine).split('|')[0], entreprise)) return true;
+  if (!risque.audit_id) return false;
+  const audit = db.prepare('SELECT entreprise FROM audits WHERE id = ?').get(risque.audit_id);
+  return Boolean(audit && memeEntreprise(audit.entreprise, entreprise));
+}
+
+// --- Gestion des comptes (admin uniquement) ------------------------------------
+
+const routesComptes = express.Router();
+routesComptes.use('/utilisateurs', exigerAdmin);
+
+const COLONNES = 'id, identifiant, nom, role, entreprise, date_creation';
+const lireCompte = (id) => db.prepare(`SELECT ${COLONNES} FROM utilisateurs WHERE id = ?`).get(id);
+
+// Mot de passe provisoire lisible (sans 0/O ni 1/l), affiché une seule fois à l'admin.
+function motDePasseProvisoire() {
+  const lettres = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from(crypto.randomBytes(12), (o) => lettres[o % lettres.length]).join('');
+}
+
+// « Clinique du Parc » -> « clinique-du-parc »
+function identifiantDepuis(texte) {
+  return normaliserIdentifiant(texte).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+}
+
+// Vérifie le corps d'une création (complet) ou d'une modification (partiel).
+function validerCompte(b, creation) {
+  const erreurs = {};
+  const donnees = {};
+  if (creation) {
+    donnees.identifiant = normaliserIdentifiant(b.identifiant);
+    if (!/^[a-z0-9._-]{2,40}$/.test(donnees.identifiant)) {
+      erreurs.identifiant = 'De 2 à 40 caractères : lettres, chiffres, point, tiret ou tiret bas.';
+    } else if (db.prepare('SELECT id FROM utilisateurs WHERE identifiant = ?').get(donnees.identifiant)) {
+      erreurs.identifiant = 'Cet identifiant existe déjà.';
+    }
+  }
+  donnees.nom = typeof b.nom === 'string' ? b.nom.trim() : '';
+  if (!donnees.nom || donnees.nom.length > 80) erreurs.nom = 'Le nom est obligatoire (80 caractères au plus).';
+  donnees.role = b.role;
+  if (!ROLES.includes(b.role)) erreurs.role = 'Rôle inconnu.';
+  donnees.entreprise = b.role === 'client' && typeof b.entreprise === 'string' ? b.entreprise.trim() : null;
+  if (b.role === 'client' && !donnees.entreprise) erreurs.entreprise = "Un compte client doit être rattaché à une entreprise.";
+  if (creation && b.mot_de_passe !== undefined && b.mot_de_passe !== '') {
+    if (typeof b.mot_de_passe !== 'string' || b.mot_de_passe.length < 8) erreurs.mot_de_passe = 'Au moins 8 caractères (ou laisser vide).';
+  }
+  return { erreurs, donnees };
+}
+
+routesComptes.get('/utilisateurs', (req, res) => {
+  const comptes = db.prepare(`SELECT ${COLONNES} FROM utilisateurs ORDER BY role, nom`).all();
+  // Entreprises déjà auditées : proposées dans le formulaire et pour les comptes clients.
+  const entreprises = db.prepare('SELECT DISTINCT entreprise FROM audits ORDER BY entreprise').all().map((l) => l.entreprise);
+  res.status(200).json({ comptes, entreprises, roles: ROLES });
+});
+
+// Sans mot de passe fourni, un mot de passe provisoire est généré et renvoyé une seule fois.
+routesComptes.post('/utilisateurs', (req, res) => {
+  const { erreurs, donnees } = validerCompte(req.body || {}, true);
+  if (Object.keys(erreurs).length) return res.status(400).json({ erreur: Object.values(erreurs).join(' '), champs: erreurs });
+  const provisoire = req.body.mot_de_passe ? null : motDePasseProvisoire();
+  const info = db
+    .prepare('INSERT INTO utilisateurs (identifiant, nom, role, entreprise, mot_de_passe) VALUES (?, ?, ?, ?, ?)')
+    .run(donnees.identifiant, donnees.nom, donnees.role, donnees.entreprise, hacher(provisoire ?? req.body.mot_de_passe));
+  res.status(201).json({ ...lireCompte(info.lastInsertRowid), mot_de_passe_provisoire: provisoire });
+});
+
+routesComptes.put('/utilisateurs/:id', (req, res) => {
+  const compte = lireCompte(req.params.id);
+  if (!compte) return res.status(404).json({ erreur: 'Compte introuvable.' });
+  const { erreurs, donnees } = validerCompte(req.body || {}, false);
+  // Un admin ne peut pas se retirer ses propres droits : il resterait toujours un admin.
+  if (compte.id === req.utilisateur.id && donnees.role !== 'admin') erreurs.role = 'Vous ne pouvez pas retirer votre propre rôle admin.';
+  if (Object.keys(erreurs).length) return res.status(400).json({ erreur: Object.values(erreurs).join(' '), champs: erreurs });
+  db.prepare('UPDATE utilisateurs SET nom = ?, role = ?, entreprise = ? WHERE id = ?').run(donnees.nom, donnees.role, donnees.entreprise, compte.id);
+  res.status(200).json(lireCompte(compte.id));
+});
+
+// Réinitialisation : nouveau mot de passe provisoire, et ses sessions sont fermées.
+routesComptes.put('/utilisateurs/:id/mot-de-passe', (req, res) => {
+  const compte = lireCompte(req.params.id);
+  if (!compte) return res.status(404).json({ erreur: 'Compte introuvable.' });
+  const provisoire = motDePasseProvisoire();
+  db.prepare('UPDATE utilisateurs SET mot_de_passe = ? WHERE id = ?').run(hacher(provisoire), compte.id);
+  db.prepare('DELETE FROM sessions WHERE utilisateur_id = ? AND jeton != ?').run(compte.id, lireCookie(req, NOM_COOKIE) ?? '');
+  res.status(200).json({ ...compte, mot_de_passe_provisoire: provisoire });
+});
+
+routesComptes.delete('/utilisateurs/:id', (req, res) => {
+  const compte = lireCompte(req.params.id);
+  if (!compte) return res.status(404).json({ erreur: 'Compte introuvable.' });
+  if (compte.id === req.utilisateur.id) return res.status(400).json({ erreur: 'Vous ne pouvez pas supprimer votre propre compte.' });
+  db.prepare('DELETE FROM sessions WHERE utilisateur_id = ?').run(compte.id);
+  db.prepare('DELETE FROM utilisateurs WHERE id = ?').run(compte.id);
+  res.status(204).end();
+});
+
+// Crée un compte client pour chaque entreprise auditée qui n'en a pas encore.
+routesComptes.post('/utilisateurs/clients-manquants', (req, res) => {
+  const entreprises = db.prepare('SELECT DISTINCT entreprise FROM audits ORDER BY entreprise').all().map((l) => l.entreprise);
+  const clients = db.prepare("SELECT entreprise FROM utilisateurs WHERE role = 'client'").all();
+  const crees = [];
+  for (const entreprise of entreprises) {
+    if (clients.some((c) => memeEntreprise(c.entreprise, entreprise))) continue;
+    let identifiant = identifiantDepuis(entreprise) || 'client';
+    for (let n = 2; db.prepare('SELECT id FROM utilisateurs WHERE identifiant = ?').get(identifiant); n++) {
+      identifiant = `${identifiantDepuis(entreprise).slice(0, 36) || 'client'}-${n}`;
+    }
+    const provisoire = motDePasseProvisoire();
+    const info = db
+      .prepare("INSERT INTO utilisateurs (identifiant, nom, role, entreprise, mot_de_passe) VALUES (?, ?, 'client', ?, ?)")
+      .run(identifiant, entreprise, entreprise, hacher(provisoire));
+    crees.push({ ...lireCompte(info.lastInsertRowid), mot_de_passe_provisoire: provisoire });
+  }
+  res.status(201).json(crees);
+});
+
+module.exports = {
+  router,
+  routesComptes,
+  protegerPages,
+  protegerApi,
+  exigerAdmin,
+  entrepriseDuClient,
+  peutVoirAudit,
+  peutVoirRisque,
+  ROLES,
+};

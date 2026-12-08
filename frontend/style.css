@@ -3089,12 +3089,114 @@ input[type="date"] {
   color: var(--texte-doux);
 }
 
-/* Boutons masqués selon le rôle (le serveur refuse de toute façon : 403) */
+/* Boutons masqués selon le rôle (le serveur refuse de toute façon : 403).
+   Un client ne fait que consulter les audits et les risques de son entreprise. */
 body:not(.role-admin) .admin-seulement,
-body.role-lecteur #bouton-nouveau,
-body.role-lecteur #bouton-audit,
-body.role-lecteur .panneau--liste tbody .bouton-icone {
+body.role-client #bouton-nouveau,
+body.role-client #bouton-audit,
+body.role-client .cellule-actions .bouton-icone,
+body.role-client .panneau--audits tbody button.bouton-icone,
+body.role-client #rappels .bouton,
+body.role-client #bouton-enregistrer,
+body.role-client #audit-enregistrer,
+body.role-client #plan-ajout,
+body.role-client .plan-action .bouton-icone,
+body.role-client .ligne-message .bouton {
   display: none;
+}
+
+body.role-client .frise__echeance {
+  pointer-events: none;
+}
+
+/* Gestion des comptes */
+.fenetre--comptes {
+  width: min(860px, calc(100vw - 24px));
+}
+
+.tableau--comptes td {
+  vertical-align: middle;
+}
+
+.comptes__identifiant {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.86rem;
+  color: var(--texte);
+}
+
+.comptes__moi {
+  color: var(--texte-doux);
+  font-size: 0.85rem;
+}
+
+.role {
+  display: inline-block;
+  padding: 2px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid var(--bordure-forte);
+}
+
+.role--admin {
+  color: var(--accent-fort);
+  background: var(--accent-fond);
+}
+
+.role--auditeur {
+  color: var(--vert-texte);
+  background: var(--vert-fond);
+}
+
+.role--client {
+  color: var(--orange-texte);
+  background: var(--orange-fond);
+}
+
+.comptes__formulaire {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--bordure);
+}
+
+.comptes__formulaire .panneau__sous-titre {
+  margin-bottom: 14px;
+}
+
+.comptes__formulaire .boutons > :first-child {
+  margin-right: auto;
+}
+
+.comptes__provisoires {
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  font-size: 0.92rem;
+  color: var(--encre);
+  background: var(--accent-fond);
+  border: 1px solid var(--bordure-forte);
+  border-radius: var(--rayon-petit);
+}
+
+.comptes__provisoires[hidden] {
+  display: none;
+}
+
+.comptes__provisoires ul {
+  margin: 8px 0;
+  padding-left: 18px;
+}
+
+.comptes__provisoires code {
+  padding: 1px 6px;
+  font-size: 0.95rem;
+  background: rgba(6, 10, 20, 0.6);
+  border-radius: 6px;
+  user-select: all;
+}
+
+.comptes__provisoires-aide {
+  font-size: 0.84rem;
+  color: var(--texte-doux);
 }
 
 /* Page de connexion */
