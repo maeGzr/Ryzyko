@@ -22,4 +22,22 @@ db.exec(`
   )
 `);
 
+// v2 : audits de conformité (NIS2, ISO 27001).
+// reponses contient le statut de chaque contrôle, au format JSON :
+//   {"NIS2-21a": "conforme", "NIS2-21b": "partiel", ...}
+// score (0 à 100) est calculé par le serveur à chaque enregistrement.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS audits (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    entreprise    TEXT NOT NULL,
+    referentiel   TEXT NOT NULL CHECK (referentiel IN ('NIS2','ISO27001')),
+    date_audit    TEXT NOT NULL,
+    auditeur      TEXT,
+    reponses      TEXT NOT NULL,
+    score         INTEGER NOT NULL CHECK (score BETWEEN 0 AND 100),
+    observations  TEXT,
+    date_creation TEXT NOT NULL DEFAULT (date('now'))
+  )
+`);
+
 module.exports = db;
